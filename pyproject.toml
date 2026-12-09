@@ -26,6 +26,7 @@ disallow_untyped_decorators = false
 pythonpath = [
   "services/api/src",
   "services/worker/src",
+  "tests",
 ]
 testpaths = [
   "services/api/tests",

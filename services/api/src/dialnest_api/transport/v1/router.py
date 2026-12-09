@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from dialnest_api.transport.v1.audit import router as audit_router
 from dialnest_api.transport.v1.health import router as health_router
+from dialnest_api.transport.v1.hierarchy import router as hierarchy_router
+from dialnest_api.transport.v1.organizations import router as organizations_router
+from dialnest_api.transport.v1.platform_admin import router as platform_admin_router
+from dialnest_api.transport.v1.rbac import router as rbac_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(organizations_router)
+api_v1_router.include_router(hierarchy_router)
+api_v1_router.include_router(rbac_router)
+api_v1_router.include_router(audit_router)
+api_v1_router.include_router(platform_admin_router)

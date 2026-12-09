@@ -9,15 +9,15 @@
 
 | Requirement ID | Requirement summary | Priority | Module | Design/ADR | Test(s) | Status | Evidence / blocker |
 |---|---|---|---|---|---|---|---|
-| `FR-ADM-001` | Create & manage tenant organizations with lifecycle state and owner | P0 | `organizations` | `ADR-001`, `ADR-002` | Phase 2 org tests | Designed | Pending Phase 2 |
-| `FR-ADM-002` | Super Admin ops without routine tenant content access; audited support grants | P0 | `governance`, `rbac` | `ADR-002`, `THREAT_MODEL` | Phase 2 support-grant tests | Designed | Pending Phase 2 |
-| `FR-ADM-003` | Configure org identity, locale, timezone, working hours, workspace defaults | P0 | `organizations` | `ADR-001`, `ADR-002` | Phase 2/3 settings tests | Designed | Pending Phase 2 |
-| `FR-ONB-001` | Self-registration & invitation-based joining with verified membership | P0 | `identity`, `organizations` | `ADR-003` | Phase 2 onboarding tests | Designed | Pending Phase 2 |
+| `FR-ADM-001` | Create & manage tenant organizations with lifecycle state and owner | P0 | `organizations` | `ADR-001`, `ADR-002` | `test_phase2_isolation_and_rbac.py` | Verified | Org creation & lifecycle endpoints verified |
+| `FR-ADM-002` | Super Admin ops without routine tenant content access; audited support grants | P0 | `governance`, `rbac` | `ADR-002`, `THREAT_MODEL` | `test_platform_super_admin_isolation_and_audited_support_grant` | Verified | Grant creation, scope check, audit, & revoke verified |
+| `FR-ADM-003` | Configure org identity, locale, timezone, working hours, workspace defaults | P0 | `organizations` | `ADR-001`, `ADR-002` | `test_phase2_isolation_and_rbac.py` | Verified | `GET/PATCH /organizations/current` verified |
+| `FR-ONB-001` | Self-registration & invitation-based joining with verified membership | P0 | `identity`, `organizations` | `ADR-003` | `test_invitation_acceptance_suspension_and_session_invalidation` | Verified | Self-reg & email-bound invite accept/revoke verified |
 | `FR-ONB-002` | Manual, invite, and CSV/Excel employee import with row preview & validation | P0 | `organizations` | `IMPLEMENTATION_PLAN` | Phase 3 import tests | Designed | Pending Phase 3 |
-| `FR-ORG-001` | Configurable org hierarchy units and manager reporting lines | P0 | `organizations`, `rbac` | `ADR-002` | Phase 2 hierarchy scope tests | Designed | Pending Phase 2 |
-| `FR-RBAC-001` | Predefined roles + custom roles from explicit permissions and scopes | P0 | `rbac` | `ADR-001` | Phase 2 RBAC unit/API tests | Designed | Pending Phase 2 |
-| `FR-RBAC-002` | Prevent privilege escalation and enforce least-privilege record/action scope | P0 | `rbac`, `tenancy` | `THREAT_MODEL` | Phase 2 escalation tests | Designed | Pending Phase 2 |
-| `FR-RBAC-003` | Separate sensitive permissions (export, audio, role changes, retention, AI autonomy) | P0 | `rbac` | `THREAT_MODEL` | Phase 2/3/6 permission tests | Designed | Pending Phase 2 |
+| `FR-ORG-001` | Configurable org hierarchy units and manager reporting lines | P0 | `organizations`, `rbac` | `ADR-002` | `test_cross_tenant_isolation_and_hierarchy_boundaries` | Verified | Teams tree, cycle guard, & cross-tenant block verified |
+| `FR-RBAC-001` | Predefined roles + custom roles from explicit permissions and scopes | P0 | `rbac` | `ADR-001` | `test_rbac_unit.py`, `test_custom_role_escalation_blocked_end_to_end` | Verified | System + custom roles verified |
+| `FR-RBAC-002` | Prevent privilege escalation and enforce least-privilege record/action scope | P0 | `rbac`, `tenancy` | `THREAT_MODEL` | `test_custom_role_escalation_blocked_end_to_end` | Verified | Creator ceiling & scope checks verified |
+| `FR-RBAC-003` | Separate sensitive permissions (export, audio, role changes, retention, AI autonomy) | P0 | `rbac` | `THREAT_MODEL` | `test_rbac_unit.py` | Verified | Sensitive permission catalogue verified |
 | `FR-MOB-001..003` | Android setup flow, recording exposure check, explicit auth & revocation | P0 | `recordings` (API) / `apps/android` (UI) | `ADR-004` | Backend API Phase 5; Android deferred | Designed | Android UI deferred per `ADR-004` |
 | `FR-CALL-001` | Capture permitted call metadata & SIM context; mark unavailable fields explicitly | P0 | `recordings`, `crm` | `IMPLEMENTATION_PLAN` | Phase 5 call metadata tests | Designed | Pending Phase 5 |
 | `FR-CALL-002` | Never claim universal recording or independently record SIM calls | P0 | `recordings` | `ADR-004` | Policy & API validation | Designed | Pending Phase 5 |
@@ -43,14 +43,14 @@
 | `FR-AN-001` | Role-scoped analytics for pipeline, activity, follow-ups, call processing, outcomes | P0 | `analytics` | `IMPLEMENTATION_PLAN` | Phase 6 analytics tests | Designed | Pending Phase 6 |
 | `FR-AN-003` | Distinguish missing/unavailable vs zero; expose freshness & scope | P0 | `analytics` | `IMPLEMENTATION_PLAN` | Phase 6 metric gap tests | Designed | Pending Phase 6 |
 | `FR-NOT-001` | Notifications for assignments, approvals, processing outcomes, policy events | P0 | `notifications` | `ADR-003` | Phase 6 notification + SSE tests | Designed | Push provider open (`ADR-003`) |
-| `FR-GOV-001` | Immutable audit trail for auth, RBAC, access, export, AI, and admin events | P0 | `governance` | `THREAT_MODEL` | Phase 2–7 audit tests | Designed | Pending Phase 2 |
+| `FR-GOV-001` | Immutable audit trail for auth, RBAC, access, export, AI, and admin events | P0 | `governance` | `THREAT_MODEL` | `test_phase2_isolation_and_rbac.py` | Verified | Audit persistence & tenant-scoped query verified |
 | `FR-GOV-002` | Org retention rules and deletion requests with completion evidence & holds | P0 | `governance`, `recordings` | `IMPLEMENTATION_PLAN` | Phase 7 retention/deletion tests | Designed | Retention defaults open |
-| `FR-GOV-003` | Strict tenant isolation across records, media, search, analytics, exports, jobs | P0 | `tenancy` | `ADR-002` | Phase 2–7 cross-tenant suite | Designed | Pending Phase 2 |
+| `FR-GOV-003` | Strict tenant isolation across records, media, search, analytics, exports, jobs | P0 | `tenancy` | `ADR-002` | `test_phase2_isolation_and_rbac.py` | In Progress | Phase 2 isolation & RLS verified; Phase 3–7 pending |
 | `FR-GOV-004` | Honor revocation of recording access and block new sync until restored | P0 | `recordings`, `governance` | `IMPLEMENTATION_PLAN` | Phase 5 revocation tests | Designed | Pending Phase 5 |
 | `FR-GOV-005` | Data minimization, access review support, privacy notice config | P0 | `governance` | `THREAT_MODEL` | Phase 7 governance tests | Designed | Legal review open |
 | `FR-OPS-001` | Track tenant-scoped recording duration/size, processing state, retries, AI ops | P0 | `operations` | `ADR-001` | Phase 6 usage tests | Designed | Pending Phase 6 |
 | `FR-OPS-002` | Configurable upload/processing capacity safeguards with clear delay/reject reasons | P0 | `operations`, `recordings` | `ADR-003` | Phase 5/6 safeguard tests | Designed | Pending Phase 5 |
-| `TEN-001..011` | Mandatory org ID, server-side tenant validation, RLS/central scoping, negative tests | P0 | `tenancy` | `ADR-002` | Phase 2–7 isolation suite | Designed | Pending Phase 2 |
+| `TEN-001..011` | Mandatory org ID, server-side tenant validation, RLS/central scoping, negative tests | P0 | `tenancy` | `ADR-002` | `test_phase2_isolation_and_rbac.py` | Verified | Phase 2 negative cross-tenant & RLS policy verified |
 | `JOB-001..010` | Durable job IDs, outbox handoff, idempotency, bounded retries, crash recovery | P0 | `operations`, `ai_intelligence` | `ADR-003` | Phase 5 worker recovery tests | Designed | Pending Phase 5 |
 | `API-001..010` | Auth, server authz, validation, error envelope, OpenAPI, pagination, rate limits | P0 | `services/api` | `ADR-001` | Phase 1 error/health/OpenAPI tests; Phase 2–7 API tests | In Progress | Phase 1 error envelope, request IDs & OpenAPI verified; auth/pagination in Phase 2–3 |
 | `SEC-001..015` | TLS, secret hygiene, private signed storage, injection/IDOR/CSRF defense, backups | P0 | Cross-cutting | `THREAT_MODEL` | Phase 1 config/redaction tests; Phase 2–7 security tests | In Progress | Phase 1 fail-fast config & log redaction verified |
