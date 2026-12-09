@@ -8,6 +8,7 @@ from dialnest_api.transport.v1.ai import router as ai_router
 from dialnest_api.transport.v1.analytics import router as analytics_router
 from dialnest_api.transport.v1.audit import router as audit_router
 from dialnest_api.transport.v1.crm import router as crm_router
+from dialnest_api.transport.v1.governance import router as governance_router
 from dialnest_api.transport.v1.health import router as health_router
 from dialnest_api.transport.v1.hierarchy import router as hierarchy_router
 from dialnest_api.transport.v1.notifications import router as notifications_router
@@ -30,5 +31,6 @@ api_v1_router.include_router(ai_router)
 api_v1_router.include_router(analytics_router)
 api_v1_router.include_router(notifications_router)
 api_v1_router.include_router(operations_router)
+api_v1_router.include_router(governance_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(platform_admin_router)

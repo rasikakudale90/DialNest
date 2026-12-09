@@ -36,8 +36,25 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 status_code = int(message["status"])
                 raw_headers: list[tuple[bytes, bytes]] = list(message.get("headers", []))
-                raw_headers = [(k, v) for k, v in raw_headers if k.lower() != b"x-request-id"]
-                raw_headers.append((b"x-request-id", request_id.encode("latin-1")))
+                raw_headers = [
+                    (k, v)
+                    for k, v in raw_headers
+                    if k.lower()
+                    not in {
+                        b"x-request-id",
+                        b"x-content-type-options",
+                        b"x-frame-options",
+                        b"referrer-policy",
+                    }
+                ]
+                raw_headers.extend(
+                    [
+                        (b"x-request-id", request_id.encode("latin-1")),
+                        (b"x-content-type-options", b"nosniff"),
+                        (b"x-frame-options", b"DENY"),
+                        (b"referrer-policy", b"no-referrer"),
+                    ]
+                )
                 message = {**message, "headers": raw_headers}
             await send(message)
 
