@@ -45,6 +45,7 @@ class DialNestError(Exception):
         code: str | None = None,
         status_code: int | None = None,
         field_errors: list[FieldError] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
@@ -53,6 +54,7 @@ class DialNestError(Exception):
         if status_code is not None:
             self.status_code = status_code
         self.field_errors = field_errors or []
+        self.headers = headers or {}
 
 
 class UnauthorizedError(DialNestError):
@@ -86,6 +88,7 @@ def _error_response(
     code: str,
     message: str,
     field_errors: list[FieldError] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     envelope = ErrorEnvelope(
         error=ErrorBody(
@@ -95,7 +98,7 @@ def _error_response(
             field_errors=field_errors or [],
         )
     )
-    return JSONResponse(status_code=status_code, content=envelope.model_dump())
+    return JSONResponse(status_code=status_code, content=envelope.model_dump(), headers=headers)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -108,6 +111,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             code=exc.code,
             message=exc.message,
             field_errors=exc.field_errors,
+            headers=exc.headers or None,
         )
 
     @app.exception_handler(RequestValidationError)

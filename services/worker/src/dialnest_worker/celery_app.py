@@ -27,6 +27,20 @@ def create_celery_app() -> Celery:
         worker_prefetch_multiplier=1,
         task_reject_on_worker_lost=True,
         broker_connection_retry_on_startup=True,
+        beat_schedule={
+            "dispatch-outbox-every-15s": {
+                "task": "dialnest.ai.dispatch_outbox",
+                "schedule": 15.0,
+            },
+            "reap-stale-leases-every-60s": {
+                "task": "dialnest.ai.reap_stale_jobs",
+                "schedule": 60.0,
+            },
+            "retention-sweep-hourly": {
+                "task": "dialnest.governance.retention_sweep",
+                "schedule": 3600.0,
+            },
+        },
     )
     return app
 

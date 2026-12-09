@@ -11,18 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
+from dialnest_api.core.csv_utils import sanitize_csv_cell
 from dialnest_api.domain.rbac_catalogue import AccessScope
 from dialnest_api.infrastructure.models_crm import Opportunity, PipelineStage, Task
 from dialnest_api.infrastructure.models_recordings import CallRecord, Recording
 from dialnest_api.infrastructure.tenancy import TenantContext
-
-
-def _sanitize_csv_cell(value: object) -> str:
-    """Prevent spreadsheet CSV formula injection on exported cells."""
-    text = str(value) if value is not None else ""
-    if text and text[0] in {"=", "+", "-", "@", "\t", "\r"}:
-        return "'" + text
-    return text
 
 
 def get_scoped_analytics_summary(
@@ -160,14 +153,14 @@ def export_scoped_calls_csv(session: Session, *, ctx: TenantContext) -> str:
     for c in calls:
         writer.writerow(
             [
-                _sanitize_csv_cell(c.id),
-                _sanitize_csv_cell(c.direction),
-                _sanitize_csv_cell(c.normalized_phone or c.phone_number),
-                _sanitize_csv_cell(
+                sanitize_csv_cell(c.id),
+                sanitize_csv_cell(c.direction),
+                sanitize_csv_cell(c.normalized_phone or c.phone_number),
+                sanitize_csv_cell(
                     c.duration_seconds if c.duration_seconds is not None else "unavailable"
                 ),
-                _sanitize_csv_cell(c.source),
-                _sanitize_csv_cell(c.occurred_at.isoformat()),
+                sanitize_csv_cell(c.source),
+                sanitize_csv_cell(c.occurred_at.isoformat()),
             ]
         )
 

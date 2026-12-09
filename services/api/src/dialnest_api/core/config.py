@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
+    CELERY_AUTO_DISPATCH: bool = False
     WORKER_CONCURRENCY: int = Field(default=2, ge=1, le=32)
 
     # AI
@@ -74,8 +75,13 @@ class Settings(BaseSettings):
     EMAIL_FROM_NAME: str = "DialNest"
     PUSH_PROVIDER: Literal["disabled"] = "disabled"
 
+    # Integrations / Webhooks
+    TELEPHONY_WEBHOOK_SECRET: str = ""
+
     # Safeguards
     RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_DEFAULT_PER_MINUTE: int = Field(default=120, ge=5, le=10000)
+    RATE_LIMIT_SENSITIVE_PER_MINUTE: int = Field(default=30, ge=2, le=5000)
     UPLOAD_MAX_BYTES: int = Field(default=52428800, ge=1024)
 
     @property

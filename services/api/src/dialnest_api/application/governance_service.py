@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
 from dialnest_api.core.errors import NotFoundError
+from dialnest_api.infrastructure.models import Organization
 from dialnest_api.infrastructure.models_governance import DeletionRequest, RetentionPolicy
 from dialnest_api.infrastructure.models_recordings import (
     AiAnalysisRun,
@@ -227,3 +228,113 @@ def list_deletion_requests(
             .limit(limit)
         ).all()
     )
+
+
+def run_retention_sweep(
+    session: Session,
+    *,
+    storage: StorageAdapter,
+    organization_id: uuid.UUID | None = None,
+    actor_user_id: uuid.UUID | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, int]:
+    """Delete expired recordings per org retention policy while honoring legal holds."""
+    now = now_utc or datetime.now(UTC)
+    system_actor = actor_user_id or uuid.UUID(int=0)
+
+    org_stmt = select(Organization).where(Organization.lifecycle_state == "active")
+    if organization_id is not None:
+        org_stmt = org_stmt.where(Organization.id == organization_id)
+    orgs = list(session.scalars(org_stmt).all())
+
+    deleted_count = 0
+    skipped_legal_hold = 0
+
+    for org in orgs:
+        policy = get_or_create_retention_policy(session, organization_id=org.id)
+        if policy.legal_hold_enabled:
+            skipped_legal_hold += 1
+            continue
+
+        cutoff = now - timedelta(days=policy.recording_retention_days)
+        candidates = list(
+            session.scalars(
+                select(Recording).where(
+                    Recording.organization_id == org.id,
+                    Recording.retention_state != "deleted",
+                )
+            ).all()
+        )
+        for rec in candidates:
+            if rec.retention_state == "legal_hold":
+                skipped_legal_hold += 1
+                continue
+            created = (
+                rec.created_at if rec.created_at.tzinfo else rec.created_at.replace(tzinfo=UTC)
+            )
+            if created >= cutoff:
+                continue
+
+            storage.delete_object(rec.storage_key)
+            for tr in session.scalars(
+                select(Transcript).where(
+                    Transcript.organization_id == org.id, Transcript.recording_id == rec.id
+                )
+            ).all():
+                for seg in session.scalars(
+                    select(TranscriptSegment).where(TranscriptSegment.transcript_id == tr.id)
+                ).all():
+                    session.delete(seg)
+                session.delete(tr)
+            for ins in session.scalars(
+                select(AiInsight).where(
+                    AiInsight.organization_id == org.id, AiInsight.recording_id == rec.id
+                )
+            ).all():
+                session.delete(ins)
+            for app_item in session.scalars(
+                select(AiApprovalQueueItem).where(
+                    AiApprovalQueueItem.organization_id == org.id,
+                    AiApprovalQueueItem.recording_id == rec.id,
+                )
+            ).all():
+                session.delete(app_item)
+            for run in session.scalars(
+                select(AiAnalysisRun).where(
+                    AiAnalysisRun.organization_id == org.id,
+                    AiAnalysisRun.recording_id == rec.id,
+                )
+            ).all():
+                session.delete(run)
+
+            rec.retention_state = "deleted"
+            rec.processing_state = "cancelled"
+            rec.sha256_checksum = None
+            req = DeletionRequest(
+                organization_id=org.id,
+                requested_by_user_id=system_actor,
+                target_type="recording",
+                target_id=rec.id,
+                status="completed",
+                deleted_artifacts_summary={"sweep": True, "storage_object_deleted": True},
+                completed_at=now,
+            )
+            session.add(req)
+            session.flush()
+            record_audit_event(
+                session,
+                organization_id=org.id,
+                actor_user_id=actor_user_id,
+                actor_type="user" if actor_user_id else "system",
+                action="governance.retention_sweep_deleted",
+                resource_type="recording",
+                resource_id=str(rec.id),
+                metadata={"retention_days": policy.recording_retention_days},
+            )
+            deleted_count += 1
+
+    return {
+        "checked_organizations": len(orgs),
+        "deleted_recordings": deleted_count,
+        "skipped_legal_hold": skipped_legal_hold,
+    }

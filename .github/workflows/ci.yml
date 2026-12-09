@@ -51,6 +51,12 @@ jobs:
       - name: Install backend packages
         run: pip install -e "services/api[dev]" -e "services/worker"
 
+      - name: Build backend distributions
+        run: |
+          pip install --quiet build
+          python -m build --wheel --outdir dist services/api
+          python -m build --wheel --outdir dist services/worker
+
       - name: Lint and format check
         run: |
           ruff check services database tests scripts

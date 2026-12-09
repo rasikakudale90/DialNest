@@ -14,6 +14,7 @@ from dialnest_api.application.governance_service import (
     execute_recording_deletion,
     get_or_create_retention_policy,
     list_deletion_requests,
+    run_retention_sweep,
     set_recording_legal_hold,
     update_retention_policy,
 )
@@ -109,6 +110,22 @@ def post_delete_recording(
         "block_reason": req.block_reason,
         "deleted_artifacts_summary": req.deleted_artifacts_summary,
     }
+
+
+@router.post("/retention-sweep")
+def post_retention_sweep(
+    request: Request,
+    ctx: TenantContext = Depends(require_permission(Permission.GOVERNANCE_RETENTION_MANAGE.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, int]:
+    """Run retention expiration sweep for the active organization while honoring legal holds."""
+    storage = _get_storage(request)
+    return run_retention_sweep(
+        session,
+        storage=storage,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+    )
 
 
 @router.get("/deletion-requests")

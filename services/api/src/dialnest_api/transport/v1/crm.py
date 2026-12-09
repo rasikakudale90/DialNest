@@ -6,21 +6,33 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.auth_dependencies import get_db, require_permission
+from dialnest_api.application.crm_import_export_service import (
+    commit_contact_csv_import,
+    export_scoped_crm_csv,
+    preview_contact_csv_import,
+)
 from dialnest_api.application.crm_service import (
     add_excluded_phone_number,
+    convert_lead,
     create_account,
     create_activity,
     create_contact,
     create_lead,
     create_opportunity,
+    create_pipeline,
+    create_pipeline_stage,
     create_task,
     ensure_default_crm_setup,
+    get_account,
+    get_contact,
+    get_lead,
+    get_opportunity,
     get_record_timeline,
     list_accounts,
     list_contacts,
@@ -29,15 +41,25 @@ from dialnest_api.application.crm_service import (
     list_tasks,
     merge_contacts,
     transition_opportunity_stage,
+    update_account,
     update_contact,
+    update_lead,
+    update_opportunity,
+    update_task,
 )
 from dialnest_api.domain.rbac_catalogue import Permission
 from dialnest_api.infrastructure.models_crm import (
+    Account,
     CallDisposition,
+    Contact,
     ExcludedPhoneNumber,
+    Lead,
+    Opportunity,
     Pipeline,
     PipelineStage,
+    Task,
 )
+from dialnest_api.infrastructure.rate_limiter import rate_limit
 from dialnest_api.infrastructure.tenancy import TenantContext
 
 router = APIRouter(prefix="/crm", tags=["CRM"])
@@ -223,6 +245,153 @@ class ExcludedNumberRequest(BaseModel):
     label: str | None = Field(default=None, max_length=120)
 
 
+class CreatePipelineRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    entity_type: Literal["deal", "lead"] = "deal"
+    is_default: bool = False
+
+
+class CreatePipelineStageRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    position: int = Field(ge=1, le=100)
+    is_closed_won: bool = False
+    is_closed_lost: bool = False
+
+
+class UpdateAccountRequest(BaseModel):
+    expected_version: int | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    industry: str | None = Field(default=None, max_length=120)
+    website: str | None = Field(default=None, max_length=300)
+    phone: str | None = Field(default=None, max_length=32)
+    owner_membership_id: uuid.UUID | None = None
+    is_archived: bool | None = None
+    custom_fields: dict[str, Any] | None = None
+
+
+class UpdateLeadRequest(BaseModel):
+    expected_version: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    email: str | None = None
+    phone: str | None = None
+    disposition: str | None = None
+    owner_membership_id: uuid.UUID | None = None
+    is_archived: bool | None = None
+    custom_fields: dict[str, Any] | None = None
+
+
+class ConvertLeadRequest(BaseModel):
+    create_deal: bool = True
+    deal_title: str | None = Field(default=None, max_length=200)
+    amount_minor: int | None = Field(default=None, ge=0)
+    currency_code: str = Field(default="INR", min_length=3, max_length=8)
+
+
+class UpdateOpportunityRequest(BaseModel):
+    expected_version: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    amount_minor: int | None = Field(default=None, ge=0)
+    currency_code: str | None = Field(default=None, min_length=3, max_length=8)
+    expected_close_date: date | None = None
+    owner_membership_id: uuid.UUID | None = None
+    is_archived: bool | None = None
+    custom_fields: dict[str, Any] | None = None
+
+
+class UpdateTaskRequest(BaseModel):
+    expected_version: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=240)
+    description: str | None = None
+    status: Literal["open", "in_progress", "completed", "cancelled"] | None = None
+    priority: Literal["low", "medium", "high"] | None = None
+    due_at: datetime | None = None
+    assigned_to_membership_id: uuid.UUID | None = None
+
+
+class ContactCsvImportRequest(BaseModel):
+    csv_text: str = Field(min_length=5, max_length=2_000_000)
+
+
+def _account_resp(a: Account) -> AccountResponse:
+    return AccountResponse(
+        id=a.id,
+        organization_id=a.organization_id,
+        name=a.name,
+        industry=a.industry,
+        website=a.website,
+        phone=a.phone,
+        owner_membership_id=a.owner_membership_id,
+        is_archived=a.is_archived,
+        version=a.version,
+    )
+
+
+def _contact_resp(c: Contact) -> ContactResponse:
+    return ContactResponse(
+        id=c.id,
+        organization_id=c.organization_id,
+        account_id=c.account_id,
+        full_name=c.full_name,
+        email=c.email,
+        phone=c.phone,
+        normalized_phone=c.normalized_phone,
+        owner_membership_id=c.owner_membership_id,
+        is_archived=c.is_archived,
+        merged_into_contact_id=c.merged_into_contact_id,
+        version=c.version,
+    )
+
+
+def _lead_resp(lead: Lead) -> LeadResponse:
+    return LeadResponse(
+        id=lead.id,
+        organization_id=lead.organization_id,
+        title=lead.title,
+        full_name=lead.full_name,
+        email=lead.email,
+        phone=lead.phone,
+        normalized_phone=lead.normalized_phone,
+        disposition=lead.disposition,
+        owner_membership_id=lead.owner_membership_id,
+        is_archived=lead.is_archived,
+        version=lead.version,
+    )
+
+
+def _deal_resp(d: Opportunity) -> OpportunityResponse:
+    return OpportunityResponse(
+        id=d.id,
+        organization_id=d.organization_id,
+        title=d.title,
+        pipeline_id=d.pipeline_id,
+        stage_id=d.stage_id,
+        account_id=d.account_id,
+        contact_id=d.contact_id,
+        amount_minor=d.amount_minor,
+        currency_code=d.currency_code,
+        expected_close_date=d.expected_close_date,
+        owner_membership_id=d.owner_membership_id,
+        version=d.version,
+    )
+
+
+def _task_resp(t: Task) -> TaskResponse:
+    return TaskResponse(
+        id=t.id,
+        organization_id=t.organization_id,
+        entity_type=t.entity_type,
+        entity_id=t.entity_id,
+        title=t.title,
+        status=t.status,
+        priority=t.priority,
+        due_at=t.due_at,
+        source=t.source,
+        assigned_to_membership_id=t.assigned_to_membership_id,
+        version=t.version,
+    )
+
+
 @router.get("/pipelines", response_model=list[PipelineResponse])
 def get_pipelines(
     ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
@@ -262,6 +431,48 @@ def get_pipelines(
             )
         )
     return out
+
+
+@router.post("/pipelines", status_code=status.HTTP_201_CREATED)
+def post_pipeline(
+    body: CreatePipelineRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.ORG_UPDATE.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    pipeline = create_pipeline(
+        session, ctx=ctx, name=body.name, entity_type=body.entity_type, is_default=body.is_default
+    )
+    return {
+        "id": str(pipeline.id),
+        "name": pipeline.name,
+        "entity_type": pipeline.entity_type,
+        "is_default": pipeline.is_default,
+    }
+
+
+@router.post("/pipelines/{pipeline_id}/stages", status_code=status.HTTP_201_CREATED)
+def post_pipeline_stage(
+    pipeline_id: uuid.UUID,
+    body: CreatePipelineStageRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.ORG_UPDATE.value)),
+    session: Session = Depends(get_db),
+) -> PipelineStageResponse:
+    stage = create_pipeline_stage(
+        session,
+        ctx=ctx,
+        pipeline_id=pipeline_id,
+        name=body.name,
+        position=body.position,
+        is_closed_won=body.is_closed_won,
+        is_closed_lost=body.is_closed_lost,
+    )
+    return PipelineStageResponse(
+        id=stage.id,
+        name=stage.name,
+        position=stage.position,
+        is_closed_won=stage.is_closed_won,
+        is_closed_lost=stage.is_closed_lost,
+    )
 
 
 @router.get("/dispositions", response_model=list[str])
@@ -316,31 +527,62 @@ def post_account(
 @router.get("/accounts")
 def get_accounts(
     q: str | None = Query(default=None),
+    include_archived: bool = Query(default=False),
+    sort_by: str | None = Query(default=None),
+    sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    rows, total = list_accounts(session, ctx=ctx, q=q, limit=limit, offset=offset)
+    rows, total = list_accounts(
+        session,
+        ctx=ctx,
+        q=q,
+        include_archived=include_archived,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        limit=limit,
+        offset=offset,
+    )
     return {
-        "items": [
-            AccountResponse(
-                id=a.id,
-                organization_id=a.organization_id,
-                name=a.name,
-                industry=a.industry,
-                website=a.website,
-                phone=a.phone,
-                owner_membership_id=a.owner_membership_id,
-                is_archived=a.is_archived,
-                version=a.version,
-            )
-            for a in rows
-        ],
+        "items": [_account_resp(a) for a in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/accounts/{account_id}", response_model=AccountResponse)
+def get_account_detail(
+    account_id: uuid.UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> AccountResponse:
+    return _account_resp(get_account(session, ctx=ctx, account_id=account_id))
+
+
+@router.patch("/accounts/{account_id}", response_model=AccountResponse)
+def patch_account(
+    account_id: uuid.UUID,
+    body: UpdateAccountRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> AccountResponse:
+    acc = update_account(
+        session,
+        ctx=ctx,
+        account_id=account_id,
+        expected_version=body.expected_version,
+        name=body.name,
+        industry=body.industry,
+        website=body.website,
+        phone=body.phone,
+        owner_membership_id=body.owner_membership_id,
+        is_archived=body.is_archived,
+        custom_fields=body.custom_fields,
+    )
+    return _account_resp(acc)
 
 
 @router.post("/contacts", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)
@@ -380,35 +622,81 @@ def post_contact(
 def get_contacts(
     q: str | None = Query(default=None),
     account_id: uuid.UUID | None = Query(default=None),
+    include_archived: bool = Query(default=False),
+    sort_by: str | None = Query(default=None),
+    sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     rows, total = list_contacts(
-        session, ctx=ctx, q=q, account_id=account_id, limit=limit, offset=offset
+        session,
+        ctx=ctx,
+        q=q,
+        account_id=account_id,
+        include_archived=include_archived,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        limit=limit,
+        offset=offset,
     )
     return {
-        "items": [
-            ContactResponse(
-                id=c.id,
-                organization_id=c.organization_id,
-                account_id=c.account_id,
-                full_name=c.full_name,
-                email=c.email,
-                phone=c.phone,
-                normalized_phone=c.normalized_phone,
-                owner_membership_id=c.owner_membership_id,
-                is_archived=c.is_archived,
-                merged_into_contact_id=c.merged_into_contact_id,
-                version=c.version,
-            )
-            for c in rows
-        ],
+        "items": [_contact_resp(c) for c in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.post("/contacts/import-preview")
+def post_contact_import_preview(
+    body: ContactCsvImportRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    rows = preview_contact_csv_import(session, ctx=ctx, csv_text=body.csv_text)
+    return {
+        "total_rows": len(rows),
+        "valid_count": sum(1 for r in rows if r.valid),
+        "error_count": sum(1 for r in rows if not r.valid),
+        "rows": [
+            {
+                "row_number": r.row_number,
+                "full_name": r.full_name,
+                "email": r.email,
+                "phone": r.phone,
+                "normalized_phone": r.normalized_phone,
+                "valid": r.valid,
+                "errors": r.errors,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post(
+    "/contacts/import-commit",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(rate_limit("crm_contact_import", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))
+    ],
+)
+def post_contact_import_commit(
+    body: ContactCsvImportRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return commit_contact_csv_import(session, ctx=ctx, csv_text=body.csv_text)
+
+
+@router.get("/contacts/{contact_id}", response_model=ContactResponse)
+def get_contact_detail(
+    contact_id: uuid.UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> ContactResponse:
+    return _contact_resp(get_contact(session, ctx=ctx, contact_id=contact_id))
 
 
 @router.patch("/contacts/{contact_id}", response_model=ContactResponse)
@@ -513,34 +801,86 @@ def post_lead(
 def get_leads(
     q: str | None = Query(default=None),
     disposition: str | None = Query(default=None),
+    include_archived: bool = Query(default=False),
+    sort_by: str | None = Query(default=None),
+    sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     rows, total = list_leads(
-        session, ctx=ctx, q=q, disposition=disposition, limit=limit, offset=offset
+        session,
+        ctx=ctx,
+        q=q,
+        disposition=disposition,
+        include_archived=include_archived,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        limit=limit,
+        offset=offset,
     )
     return {
-        "items": [
-            LeadResponse(
-                id=lead.id,
-                organization_id=lead.organization_id,
-                title=lead.title,
-                full_name=lead.full_name,
-                email=lead.email,
-                phone=lead.phone,
-                normalized_phone=lead.normalized_phone,
-                disposition=lead.disposition,
-                owner_membership_id=lead.owner_membership_id,
-                is_archived=lead.is_archived,
-                version=lead.version,
-            )
-            for lead in rows
-        ],
+        "items": [_lead_resp(lead) for lead in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
+    }
+
+
+@router.get("/leads/{lead_id}", response_model=LeadResponse)
+def get_lead_detail(
+    lead_id: uuid.UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> LeadResponse:
+    return _lead_resp(get_lead(session, ctx=ctx, lead_id=lead_id))
+
+
+@router.patch("/leads/{lead_id}", response_model=LeadResponse)
+def patch_lead(
+    lead_id: uuid.UUID,
+    body: UpdateLeadRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> LeadResponse:
+    lead = update_lead(
+        session,
+        ctx=ctx,
+        lead_id=lead_id,
+        expected_version=body.expected_version,
+        title=body.title,
+        full_name=body.full_name,
+        email=body.email,
+        phone=body.phone,
+        disposition=body.disposition,
+        owner_membership_id=body.owner_membership_id,
+        is_archived=body.is_archived,
+        custom_fields=body.custom_fields,
+    )
+    return _lead_resp(lead)
+
+
+@router.post("/leads/{lead_id}/convert")
+def post_convert_lead(
+    lead_id: uuid.UUID,
+    body: ConvertLeadRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    lead, contact, deal = convert_lead(
+        session,
+        ctx=ctx,
+        lead_id=lead_id,
+        create_deal=body.create_deal,
+        deal_title=body.deal_title,
+        amount_minor=body.amount_minor,
+        currency_code=body.currency_code,
+    )
+    return {
+        "lead": _lead_resp(lead).model_dump(mode="json"),
+        "contact": _contact_resp(contact).model_dump(mode="json"),
+        "opportunity": _deal_resp(deal).model_dump(mode="json") if deal else None,
     }
 
 
@@ -617,36 +957,62 @@ def post_opportunity_stage(
 @router.get("/opportunities")
 def get_opportunities(
     stage_id: uuid.UUID | None = Query(default=None),
+    include_archived: bool = Query(default=False),
+    sort_by: str | None = Query(default=None),
+    sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     rows, total = list_opportunities(
-        session, ctx=ctx, stage_id=stage_id, limit=limit, offset=offset
+        session,
+        ctx=ctx,
+        stage_id=stage_id,
+        include_archived=include_archived,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        limit=limit,
+        offset=offset,
     )
     return {
-        "items": [
-            OpportunityResponse(
-                id=d.id,
-                organization_id=d.organization_id,
-                title=d.title,
-                pipeline_id=d.pipeline_id,
-                stage_id=d.stage_id,
-                account_id=d.account_id,
-                contact_id=d.contact_id,
-                amount_minor=d.amount_minor,
-                currency_code=d.currency_code,
-                expected_close_date=d.expected_close_date,
-                owner_membership_id=d.owner_membership_id,
-                version=d.version,
-            )
-            for d in rows
-        ],
+        "items": [_deal_resp(d) for d in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/opportunities/{opportunity_id}", response_model=OpportunityResponse)
+def get_opportunity_detail(
+    opportunity_id: uuid.UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> OpportunityResponse:
+    return _deal_resp(get_opportunity(session, ctx=ctx, opportunity_id=opportunity_id))
+
+
+@router.patch("/opportunities/{opportunity_id}", response_model=OpportunityResponse)
+def patch_opportunity(
+    opportunity_id: uuid.UUID,
+    body: UpdateOpportunityRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> OpportunityResponse:
+    deal = update_opportunity(
+        session,
+        ctx=ctx,
+        opportunity_id=opportunity_id,
+        expected_version=body.expected_version,
+        title=body.title,
+        amount_minor=body.amount_minor,
+        currency_code=body.currency_code,
+        expected_close_date=body.expected_close_date,
+        owner_membership_id=body.owner_membership_id,
+        is_archived=body.is_archived,
+        custom_fields=body.custom_fields,
+    )
+    return _deal_resp(deal)
 
 
 @router.post("/activities", status_code=status.HTTP_201_CREATED)
@@ -712,26 +1078,50 @@ def get_tasks(
         session, ctx=ctx, status_filter=status_filter, limit=limit, offset=offset
     )
     return {
-        "items": [
-            TaskResponse(
-                id=t.id,
-                organization_id=t.organization_id,
-                entity_type=t.entity_type,
-                entity_id=t.entity_id,
-                title=t.title,
-                status=t.status,
-                priority=t.priority,
-                due_at=t.due_at,
-                source=t.source,
-                assigned_to_membership_id=t.assigned_to_membership_id,
-                version=t.version,
-            )
-            for t in rows
-        ],
+        "items": [_task_resp(t) for t in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.patch("/tasks/{task_id}", response_model=TaskResponse)
+def patch_task(
+    task_id: uuid.UUID,
+    body: UpdateTaskRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_WRITE.value)),
+    session: Session = Depends(get_db),
+) -> TaskResponse:
+    task = update_task(
+        session,
+        ctx=ctx,
+        task_id=task_id,
+        expected_version=body.expected_version,
+        title=body.title,
+        description=body.description,
+        status=body.status,
+        priority=body.priority,
+        due_at=body.due_at,
+        assigned_to_membership_id=body.assigned_to_membership_id,
+    )
+    return _task_resp(task)
+
+
+@router.get(
+    "/export",
+    dependencies=[Depends(rate_limit("crm_export", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))],
+)
+def get_crm_export(
+    entity_type: Literal["accounts", "contacts", "leads", "deals"] = Query(default="contacts"),
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_EXPORT.value)),
+    session: Session = Depends(get_db),
+) -> Response:
+    csv_text = export_scoped_crm_csv(session, ctx=ctx, entity_type=entity_type)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="dialnest-{entity_type}.csv"'},
+    )
 
 
 @router.get("/records/{entity_type}/{entity_id}/timeline")

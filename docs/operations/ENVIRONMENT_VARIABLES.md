@@ -31,6 +31,7 @@ All runtime behavior MUST be driven by environment variables. No secrets or envi
 | `REDIS_URL` | API, Worker | Server Secret | Yes | Redis connection URL for readiness & SSE pub/sub |
 | `CELERY_BROKER_URL` | API, Worker | Server Secret | Yes | Celery broker URL |
 | `CELERY_RESULT_BACKEND` | Worker | Server Secret | Yes | Celery result backend URL |
+| `CELERY_AUTO_DISPATCH` | API | Server Non-Secret | No | Optional immediate broker push alongside transactional outbox relay |
 | `WORKER_CONCURRENCY` | Worker | Server Non-Secret | No | Worker concurrency count |
 | `AI_PROVIDER` | Worker, API | Server Non-Secret | Yes (`gemini`) | `mock` (`local`/`test` only) or `gemini` |
 | `AI_API_KEY` | Worker | Server Secret | Yes (when `AI_PROVIDER=gemini`) | Google Gemini API key |
@@ -44,6 +45,9 @@ All runtime behavior MUST be driven by environment variables. No secrets or envi
 | `EMAIL_FROM_NAME` | Worker | Server Non-Secret | No | Sender display name |
 | `PUSH_PROVIDER` | Worker | Server Non-Secret | No | `disabled` (until push provider approved under ₹0 constraint) |
 | `RATE_LIMIT_ENABLED` | API | Server Non-Secret | No | Enables API abuse rate limiting |
+| `RATE_LIMIT_DEFAULT_PER_MINUTE` | API | Server Non-Secret | No | Default sliding-window limit per minute |
+| `RATE_LIMIT_SENSITIVE_PER_MINUTE` | API | Server Non-Secret | No | Stricter per-minute limit on uploads, imports, exports, webhooks, and retries |
+| `TELEPHONY_WEBHOOK_SECRET` | API | Server Secret | Conditional | Shared HMAC-SHA256 secret for inbound signed telephony webhooks |
 | `UPLOAD_MAX_BYTES` | API | Server Non-Secret | No | Hard byte limit on recording uploads |
 | `OTEL_EXPORTER_ENDPOINT` | API, Worker | Server Non-Secret | No | Optional OpenTelemetry collector endpoint |
 | `ERROR_REPORTING_DSN` | API, Worker | Server Secret | No | Optional error-tracking DSN |

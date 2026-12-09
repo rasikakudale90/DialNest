@@ -14,6 +14,7 @@ from dialnest_api.application.analytics_service import (
 )
 from dialnest_api.application.auth_dependencies import get_db, require_permission
 from dialnest_api.domain.rbac_catalogue import Permission
+from dialnest_api.infrastructure.rate_limiter import rate_limit
 from dialnest_api.infrastructure.tenancy import TenantContext
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
@@ -29,7 +30,12 @@ def get_analytics_summary(
     return get_scoped_analytics_summary(session, ctx=ctx, from_dt=from_dt, to_dt=to_dt)
 
 
-@router.get("/export")
+@router.get(
+    "/export",
+    dependencies=[
+        Depends(rate_limit("analytics_export", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))
+    ],
+)
 def export_analytics_csv(
     ctx: TenantContext = Depends(require_permission(Permission.ANALYTICS_EXPORT.value)),
     session: Session = Depends(get_db),

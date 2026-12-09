@@ -6,10 +6,11 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import Select, desc, or_, select
+from sqlalchemy import Select, asc, desc, or_, select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
+from dialnest_api.application.notifications_service import emit_notification
 from dialnest_api.core.errors import ConflictError, FieldError, NotFoundError
 from dialnest_api.domain.phone import normalize_phone_number
 from dialnest_api.domain.rbac_catalogue import AccessScope
@@ -27,6 +28,7 @@ from dialnest_api.infrastructure.models_crm import (
     StageHistory,
     Task,
 )
+from dialnest_api.infrastructure.models_recordings import CallRecord
 from dialnest_api.infrastructure.tenancy import TenantContext
 
 _DEFAULT_STAGES: list[tuple[str, bool, bool]] = [
@@ -95,6 +97,93 @@ def ensure_default_crm_setup(session: Session, organization_id: uuid.UUID) -> Pi
             )
         session.flush()
     return pipeline
+
+
+def _apply_sort(
+    stmt: Select[Any],
+    *,
+    sort_by: str | None,
+    sort_dir: str,
+    allowlist: dict[str, Any],
+    default_col: Any,
+) -> Select[Any]:
+    col = allowlist.get(sort_by or "", default_col)
+    if sort_by and sort_by not in allowlist:
+        raise ConflictError(
+            f"Unsupported sort field '{sort_by}'. Allowed: {', '.join(sorted(allowlist))}."
+        )
+    return stmt.order_by(asc(col) if sort_dir == "asc" else desc(col))
+
+
+def create_pipeline(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    name: str,
+    entity_type: str = "deal",
+    is_default: bool = False,
+) -> Pipeline:
+    existing = session.scalar(
+        select(Pipeline).where(
+            Pipeline.organization_id == ctx.organization_id,
+            Pipeline.name == name.strip(),
+            Pipeline.entity_type == entity_type,
+        )
+    )
+    if existing is not None:
+        raise ConflictError("Pipeline with this name already exists for this entity type.")
+    if is_default:
+        for p in session.scalars(
+            select(Pipeline).where(
+                Pipeline.organization_id == ctx.organization_id,
+                Pipeline.entity_type == entity_type,
+                Pipeline.is_default.is_(True),
+            )
+        ).all():
+            p.is_default = False
+    pipeline = Pipeline(
+        organization_id=ctx.organization_id,
+        name=name.strip(),
+        entity_type=entity_type,
+        is_default=is_default,
+    )
+    session.add(pipeline)
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="crm.pipeline_created",
+        resource_type="pipeline",
+        resource_id=str(pipeline.id),
+    )
+    return pipeline
+
+
+def create_pipeline_stage(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    pipeline_id: uuid.UUID,
+    name: str,
+    position: int,
+    is_closed_won: bool = False,
+    is_closed_lost: bool = False,
+) -> PipelineStage:
+    _verify_fk_in_org(session, Pipeline, pipeline_id, ctx.organization_id, "Pipeline")
+    if is_closed_won and is_closed_lost:
+        raise ConflictError("Stage cannot be both closed-won and closed-lost.")
+    stage = PipelineStage(
+        organization_id=ctx.organization_id,
+        pipeline_id=pipeline_id,
+        name=name.strip(),
+        position=position,
+        is_closed_won=is_closed_won,
+        is_closed_lost=is_closed_lost,
+    )
+    session.add(stage)
+    session.flush()
+    return stage
 
 
 def _apply_owner_scope(
@@ -224,6 +313,8 @@ def list_accounts(
     ctx: TenantContext,
     q: str | None = None,
     include_archived: bool = False,
+    sort_by: str | None = None,
+    sort_dir: str = "desc",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Account], int]:
@@ -234,8 +325,79 @@ def list_accounts(
         pattern = f"%{q.strip()}%"
         stmt = stmt.where(Account.name.ilike(pattern))
     stmt = _apply_owner_scope(stmt, Account, ctx)
-    all_rows = list(session.scalars(stmt.order_by(desc(Account.updated_at))).all())
+    stmt = _apply_sort(
+        stmt,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        allowlist={
+            "name": Account.name,
+            "created_at": Account.created_at,
+            "updated_at": Account.updated_at,
+        },
+        default_col=Account.updated_at,
+    )
+    all_rows = list(session.scalars(stmt).all())
     return all_rows[offset : offset + limit], len(all_rows)
+
+
+def get_account(session: Session, *, ctx: TenantContext, account_id: uuid.UUID) -> Account:
+    acc = session.scalar(
+        select(Account).where(
+            Account.id == account_id, Account.organization_id == ctx.organization_id
+        )
+    )
+    if acc is None:
+        raise NotFoundError("Account not found.")
+    _check_record_in_scope(acc.owner_membership_id, acc.team_id, ctx)
+    return acc
+
+
+def update_account(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    account_id: uuid.UUID,
+    expected_version: int | None = None,
+    name: str | None = None,
+    industry: str | None = None,
+    website: str | None = None,
+    phone: str | None = None,
+    owner_membership_id: uuid.UUID | None = None,
+    is_archived: bool | None = None,
+    custom_fields: dict[str, Any] | None = None,
+) -> Account:
+    acc = get_account(session, ctx=ctx, account_id=account_id)
+    if expected_version is not None and acc.version != expected_version:
+        raise ConflictError("Account has been modified concurrently; refresh and retry.")
+    if name is not None:
+        acc.name = name.strip()
+    if industry is not None:
+        acc.industry = industry
+    if website is not None:
+        acc.website = website
+    if phone is not None:
+        acc.phone = normalize_phone_number(phone) or phone
+    if owner_membership_id is not None:
+        owner_id, resolved_team = _verify_owner_and_team(
+            session, ctx=ctx, owner_membership_id=owner_membership_id, team_id=acc.team_id
+        )
+        acc.owner_membership_id = owner_id
+        acc.team_id = resolved_team
+    if is_archived is not None:
+        acc.is_archived = is_archived
+    if custom_fields is not None:
+        acc.custom_fields = custom_fields
+    acc.version += 1
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="crm.account_updated",
+        resource_type="account",
+        resource_id=str(acc.id),
+    )
+    return acc
 
 
 def create_contact(
@@ -317,6 +479,8 @@ def list_contacts(
     q: str | None = None,
     account_id: uuid.UUID | None = None,
     include_archived: bool = False,
+    sort_by: str | None = None,
+    sort_dir: str = "desc",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Contact], int]:
@@ -336,8 +500,31 @@ def list_contacts(
             )
         )
     stmt = _apply_owner_scope(stmt, Contact, ctx)
-    all_rows = list(session.scalars(stmt.order_by(desc(Contact.updated_at))).all())
+    stmt = _apply_sort(
+        stmt,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        allowlist={
+            "full_name": Contact.full_name,
+            "created_at": Contact.created_at,
+            "updated_at": Contact.updated_at,
+        },
+        default_col=Contact.updated_at,
+    )
+    all_rows = list(session.scalars(stmt).all())
     return all_rows[offset : offset + limit], len(all_rows)
+
+
+def get_contact(session: Session, *, ctx: TenantContext, contact_id: uuid.UUID) -> Contact:
+    contact = session.scalar(
+        select(Contact).where(
+            Contact.id == contact_id, Contact.organization_id == ctx.organization_id
+        )
+    )
+    if contact is None:
+        raise NotFoundError("Contact not found.")
+    _check_record_in_scope(contact.owner_membership_id, contact.team_id, ctx)
+    return contact
 
 
 def update_contact(
@@ -568,6 +755,8 @@ def list_leads(
     q: str | None = None,
     disposition: str | None = None,
     include_archived: bool = False,
+    sort_by: str | None = None,
+    sort_dir: str = "desc",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Lead], int]:
@@ -587,8 +776,139 @@ def list_leads(
             )
         )
     stmt = _apply_owner_scope(stmt, Lead, ctx)
-    all_rows = list(session.scalars(stmt.order_by(desc(Lead.updated_at))).all())
+    stmt = _apply_sort(
+        stmt,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        allowlist={
+            "title": Lead.title,
+            "full_name": Lead.full_name,
+            "created_at": Lead.created_at,
+            "updated_at": Lead.updated_at,
+        },
+        default_col=Lead.updated_at,
+    )
+    all_rows = list(session.scalars(stmt).all())
     return all_rows[offset : offset + limit], len(all_rows)
+
+
+def get_lead(session: Session, *, ctx: TenantContext, lead_id: uuid.UUID) -> Lead:
+    lead = session.scalar(
+        select(Lead).where(Lead.id == lead_id, Lead.organization_id == ctx.organization_id)
+    )
+    if lead is None:
+        raise NotFoundError("Lead not found.")
+    _check_record_in_scope(lead.owner_membership_id, lead.team_id, ctx)
+    return lead
+
+
+def update_lead(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    lead_id: uuid.UUID,
+    expected_version: int | None = None,
+    title: str | None = None,
+    full_name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    disposition: str | None = None,
+    owner_membership_id: uuid.UUID | None = None,
+    is_archived: bool | None = None,
+    custom_fields: dict[str, Any] | None = None,
+) -> Lead:
+    lead = get_lead(session, ctx=ctx, lead_id=lead_id)
+    if expected_version is not None and lead.version != expected_version:
+        raise ConflictError("Lead has been modified concurrently; refresh and retry.")
+    if title is not None:
+        lead.title = title.strip()
+    if full_name is not None:
+        lead.full_name = full_name.strip()
+    if email is not None:
+        lead.email = email.strip().lower() or None
+    if phone is not None:
+        lead.phone = phone.strip() or None
+        lead.normalized_phone = normalize_phone_number(phone)
+    if disposition is not None:
+        lead.disposition = disposition.strip()
+    if owner_membership_id is not None:
+        owner_id, resolved_team = _verify_owner_and_team(
+            session, ctx=ctx, owner_membership_id=owner_membership_id, team_id=lead.team_id
+        )
+        lead.owner_membership_id = owner_id
+        lead.team_id = resolved_team
+    if is_archived is not None:
+        lead.is_archived = is_archived
+    if custom_fields is not None:
+        lead.custom_fields = custom_fields
+    lead.version += 1
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="crm.lead_updated",
+        resource_type="lead",
+        resource_id=str(lead.id),
+    )
+    return lead
+
+
+def convert_lead(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    lead_id: uuid.UUID,
+    create_deal: bool = True,
+    deal_title: str | None = None,
+    amount_minor: int | None = None,
+    currency_code: str = "INR",
+) -> tuple[Lead, Contact, Opportunity | None]:
+    lead = get_lead(session, ctx=ctx, lead_id=lead_id)
+    if lead.contact_id is not None:
+        contact = get_contact(session, ctx=ctx, contact_id=lead.contact_id)
+    else:
+        contact = create_contact(
+            session,
+            ctx=ctx,
+            full_name=lead.full_name,
+            email=lead.email,
+            phone=lead.phone,
+            account_id=lead.account_id,
+            owner_membership_id=lead.owner_membership_id,
+            team_id=lead.team_id,
+            allow_duplicate=True,
+        )
+        lead.contact_id = contact.id
+
+    deal: Opportunity | None = None
+    if create_deal:
+        deal = create_opportunity(
+            session,
+            ctx=ctx,
+            title=deal_title or lead.title,
+            account_id=lead.account_id,
+            contact_id=contact.id,
+            lead_id=lead.id,
+            amount_minor=amount_minor,
+            currency_code=currency_code,
+            owner_membership_id=lead.owner_membership_id,
+            team_id=lead.team_id,
+        )
+
+    lead.is_archived = True
+    lead.version += 1
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="crm.lead_converted",
+        resource_type="lead",
+        resource_id=str(lead.id),
+        metadata={"contact_id": str(contact.id), "opportunity_id": str(deal.id) if deal else None},
+    )
+    return lead, contact, deal
 
 
 def create_opportunity(
@@ -769,6 +1089,8 @@ def list_opportunities(
     ctx: TenantContext,
     stage_id: uuid.UUID | None = None,
     include_archived: bool = False,
+    sort_by: str | None = None,
+    sort_dir: str = "desc",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Opportunity], int]:
@@ -778,8 +1100,84 @@ def list_opportunities(
     if stage_id is not None:
         stmt = stmt.where(Opportunity.stage_id == stage_id)
     stmt = _apply_owner_scope(stmt, Opportunity, ctx)
-    all_rows = list(session.scalars(stmt.order_by(desc(Opportunity.updated_at))).all())
+    stmt = _apply_sort(
+        stmt,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        allowlist={
+            "title": Opportunity.title,
+            "amount_minor": Opportunity.amount_minor,
+            "expected_close_date": Opportunity.expected_close_date,
+            "created_at": Opportunity.created_at,
+            "updated_at": Opportunity.updated_at,
+        },
+        default_col=Opportunity.updated_at,
+    )
+    all_rows = list(session.scalars(stmt).all())
     return all_rows[offset : offset + limit], len(all_rows)
+
+
+def get_opportunity(
+    session: Session, *, ctx: TenantContext, opportunity_id: uuid.UUID
+) -> Opportunity:
+    deal = session.scalar(
+        select(Opportunity).where(
+            Opportunity.id == opportunity_id,
+            Opportunity.organization_id == ctx.organization_id,
+        )
+    )
+    if deal is None:
+        raise NotFoundError("Opportunity not found.")
+    _check_record_in_scope(deal.owner_membership_id, deal.team_id, ctx)
+    return deal
+
+
+def update_opportunity(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    opportunity_id: uuid.UUID,
+    expected_version: int | None = None,
+    title: str | None = None,
+    amount_minor: int | None = None,
+    currency_code: str | None = None,
+    expected_close_date: date | None = None,
+    owner_membership_id: uuid.UUID | None = None,
+    is_archived: bool | None = None,
+    custom_fields: dict[str, Any] | None = None,
+) -> Opportunity:
+    deal = get_opportunity(session, ctx=ctx, opportunity_id=opportunity_id)
+    if expected_version is not None and deal.version != expected_version:
+        raise ConflictError("Opportunity was modified concurrently; refresh and retry.")
+    if title is not None:
+        deal.title = title.strip()
+    if amount_minor is not None:
+        deal.amount_minor = amount_minor
+    if currency_code is not None:
+        deal.currency_code = currency_code
+    if expected_close_date is not None:
+        deal.expected_close_date = expected_close_date
+    if owner_membership_id is not None:
+        owner_id, resolved_team = _verify_owner_and_team(
+            session, ctx=ctx, owner_membership_id=owner_membership_id, team_id=deal.team_id
+        )
+        deal.owner_membership_id = owner_id
+        deal.team_id = resolved_team
+    if is_archived is not None:
+        deal.is_archived = is_archived
+    if custom_fields is not None:
+        deal.custom_fields = custom_fields
+    deal.version += 1
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="crm.opportunity_updated",
+        resource_type="opportunity",
+        resource_id=str(deal.id),
+    )
+    return deal
 
 
 def _load_scoped_entity(
@@ -914,6 +1312,85 @@ def create_task(
     )
     session.add(task)
     session.flush()
+    if ctx.membership_id is None or assignee.id != ctx.membership_id:
+        emit_notification(
+            session,
+            organization_id=ctx.organization_id,
+            recipient_membership_id=assignee.id,
+            event_type="task.assigned",
+            title=f"Follow-up assigned: {task.title[:120]}",
+            body="A follow-up task has been assigned to you in DialNest CRM.",
+            idempotency_key=f"task-assigned:{task.id}:{assignee.id}",
+            resource_type="task",
+            resource_id=str(task.id),
+        )
+    return task
+
+
+def update_task(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    task_id: uuid.UUID,
+    expected_version: int | None = None,
+    title: str | None = None,
+    description: str | None = None,
+    status: str | None = None,
+    priority: str | None = None,
+    due_at: datetime | None = None,
+    assigned_to_membership_id: uuid.UUID | None = None,
+) -> Task:
+    task = session.scalar(
+        select(Task).where(Task.id == task_id, Task.organization_id == ctx.organization_id)
+    )
+    if task is None:
+        raise NotFoundError("Task not found.")
+    _check_record_in_scope(task.assigned_to_membership_id, task.team_id, ctx)
+    if expected_version is not None and task.version != expected_version:
+        raise ConflictError("Task has been modified concurrently; refresh and retry.")
+
+    if title is not None:
+        task.title = title.strip()
+    if description is not None:
+        task.description = description
+    if priority is not None:
+        task.priority = priority
+    if due_at is not None:
+        task.due_at = due_at
+    if status is not None:
+        task.status = status
+        task.completed_at = datetime.now(UTC) if status == "completed" else None
+    reassigned = False
+    if (
+        assigned_to_membership_id is not None
+        and assigned_to_membership_id != task.assigned_to_membership_id
+    ):
+        assignee = session.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.id == assigned_to_membership_id,
+                OrganizationMembership.organization_id == ctx.organization_id,
+            )
+        )
+        if assignee is None:
+            raise NotFoundError("Assignee membership not found in active organization.")
+        task.assigned_to_membership_id = assignee.id
+        task.team_id = assignee.team_id
+        reassigned = True
+
+    task.version += 1
+    session.flush()
+    if reassigned and task.assigned_to_membership_id != ctx.membership_id:
+        emit_notification(
+            session,
+            organization_id=ctx.organization_id,
+            recipient_membership_id=task.assigned_to_membership_id,
+            event_type="task.assigned",
+            title=f"Follow-up reassigned: {task.title[:120]}",
+            body="A follow-up task has been reassigned to you in DialNest CRM.",
+            idempotency_key=f"task-assigned:{task.id}:v{task.version}",
+            resource_type="task",
+            resource_id=str(task.id),
+        )
     return task
 
 
@@ -990,6 +1467,48 @@ def get_record_timeline(
                 "occurred_at": task.created_at.isoformat(),
             }
         )
+    if entity_type in {"contact", "lead", "deal"}:
+        call_col = {
+            "contact": CallRecord.contact_id,
+            "lead": CallRecord.lead_id,
+            "deal": CallRecord.opportunity_id,
+        }[entity_type]
+        for call in session.scalars(
+            select(CallRecord).where(
+                CallRecord.organization_id == ctx.organization_id,
+                call_col == entity_id,
+            )
+        ).all():
+            items.append(
+                {
+                    "kind": "call",
+                    "id": str(call.id),
+                    "type": call.direction,
+                    "summary": f"{call.direction.title()} call ({call.disposition})",
+                    "body": call.notes,
+                    "source": call.source,
+                    "occurred_at": call.occurred_at.isoformat(),
+                }
+            )
+    if entity_type == "deal":
+        for sh in session.scalars(
+            select(StageHistory).where(
+                StageHistory.organization_id == ctx.organization_id,
+                StageHistory.entity_type == "deal",
+                StageHistory.entity_id == entity_id,
+            )
+        ).all():
+            items.append(
+                {
+                    "kind": "stage_history",
+                    "id": str(sh.id),
+                    "type": "stage_transition",
+                    "summary": f"Stage transition to {sh.to_stage_id}",
+                    "body": None,
+                    "source": "system",
+                    "occurred_at": sh.created_at.isoformat(),
+                }
+            )
     items.sort(key=lambda item: str(item["occurred_at"]), reverse=True)
     return items
 

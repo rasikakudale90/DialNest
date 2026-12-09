@@ -11,27 +11,44 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from dialnest_api.application.auth_dependencies import get_db, require_permission
+from dialnest_api.application.ai_service import retry_recording_processing
+from dialnest_api.application.auth_dependencies import (
+    get_current_actor,
+    get_db,
+    get_tenant_context,
+    require_permission,
+)
+from dialnest_api.application.crm_service import get_record_timeline
+from dialnest_api.application.integrations_service import (
+    check_integration_enabled,
+    list_integration_connections,
+    upsert_integration_connection,
+    verify_webhook_hmac_signature,
+)
 from dialnest_api.application.recording_service import (
     create_call_record,
     finalize_recording_upload,
+    get_call_scoped,
     get_recording_playback_url,
     init_upload_session,
+    list_calls_scoped,
     list_recordings_scoped,
     record_telephony_webhook_event,
     resolve_recording_match,
     set_device_recording_authorization,
 )
 from dialnest_api.core.config import Settings
-from dialnest_api.core.errors import ForbiddenError, NotFoundError
+from dialnest_api.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from dialnest_api.domain.rbac_catalogue import Permission
-from dialnest_api.infrastructure.models_recordings import Recording
+from dialnest_api.infrastructure.models import Organization
+from dialnest_api.infrastructure.models_recordings import CallRecord, Recording
+from dialnest_api.infrastructure.rate_limiter import rate_limit
 from dialnest_api.infrastructure.storage import (
     LocalStorageAdapter,
     StorageAdapter,
     build_storage_adapter,
 )
-from dialnest_api.infrastructure.tenancy import TenantContext
+from dialnest_api.infrastructure.tenancy import TenantContext, apply_pg_tenant_context
 
 router = APIRouter(tags=["Calls & Recordings"])
 
@@ -143,7 +160,84 @@ def post_call(
     }
 
 
-@router.post("/recordings/upload-sessions", status_code=status.HTTP_201_CREATED)
+def _call_item_dict(session: Session, call: CallRecord) -> dict[str, Any]:
+    rec = session.scalar(
+        select(Recording).where(
+            Recording.organization_id == call.organization_id,
+            Recording.call_id == call.id,
+            Recording.retention_state != "deleted",
+        )
+    )
+    return {
+        "id": str(call.id),
+        "direction": call.direction,
+        "phone_number": call.phone_number,
+        "normalized_phone": call.normalized_phone,
+        "sim_slot": call.sim_slot,
+        "device_model": call.device_model,
+        "duration_seconds": call.duration_seconds,
+        "occurred_at": call.occurred_at.isoformat(),
+        "source": call.source,
+        "unavailable_fields": call.unavailable_fields,
+        "disposition": call.disposition,
+        "contact_id": str(call.contact_id) if call.contact_id else None,
+        "lead_id": str(call.lead_id) if call.lead_id else None,
+        "opportunity_id": str(call.opportunity_id) if call.opportunity_id else None,
+        "recording_id": str(rec.id) if rec else None,
+        "recording_processing_state": rec.processing_state if rec else None,
+    }
+
+
+@router.get("/calls")
+def get_calls(
+    contact_id: uuid.UUID | None = Query(default=None),
+    lead_id: uuid.UUID | None = Query(default=None),
+    disposition: str | None = Query(default=None),
+    direction: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    rows, total = list_calls_scoped(
+        session,
+        ctx=ctx,
+        contact_id=contact_id,
+        lead_id=lead_id,
+        disposition=disposition,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "items": [_call_item_dict(session, c) for c in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/calls/{call_id}")
+def get_call_detail(
+    call_id: uuid.UUID,
+    include_timeline: bool = Query(default=False),
+    ctx: TenantContext = Depends(require_permission(Permission.CRM_READ.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    call = get_call_scoped(session, ctx=ctx, call_id=call_id)
+    payload = _call_item_dict(session, call)
+    if include_timeline and call.contact_id is not None:
+        payload["contact_timeline"] = get_record_timeline(
+            session, ctx=ctx, entity_type="contact", entity_id=call.contact_id
+        )
+    return payload
+
+
+@router.post(
+    "/recordings/upload-sessions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("upload_init", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))],
+)
 def post_upload_session(
     body: InitUploadRequest,
     request: Request,
@@ -305,23 +399,140 @@ def get_recordings(
     }
 
 
-@router.post("/integrations/telephony/{provider}/webhook")
-def post_telephony_webhook(
+class UpsertIntegrationRequest(BaseModel):
+    display_name: str = Field(min_length=2, max_length=120)
+    is_enabled: bool = True
+    webhook_key_id: str | None = Field(default=None, max_length=64)
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/integrations/telephony")
+def get_telephony_integrations(
+    ctx: TenantContext = Depends(require_permission(Permission.INTEGRATION_MANAGE.value)),
+    session: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    rows = list_integration_connections(session, organization_id=ctx.organization_id)
+    return [
+        {
+            "id": str(c.id),
+            "provider": c.provider,
+            "display_name": c.display_name,
+            "is_enabled": c.is_enabled,
+            "webhook_key_id": c.webhook_key_id,
+            "config": c.config_json,
+            "updated_at": c.updated_at.isoformat(),
+        }
+        for c in rows
+    ]
+
+
+@router.put("/integrations/telephony/{provider}")
+def put_telephony_integration(
     provider: str,
-    body: TelephonyWebhookRequest,
+    body: UpsertIntegrationRequest,
     ctx: TenantContext = Depends(require_permission(Permission.INTEGRATION_MANAGE.value)),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Pilot-gated idempotent cloud-telephony event receiver."""
+    conn = upsert_integration_connection(
+        session,
+        ctx=ctx,
+        provider=provider,
+        display_name=body.display_name,
+        is_enabled=body.is_enabled,
+        webhook_key_id=body.webhook_key_id,
+        config_json=body.config,
+    )
+    return {
+        "id": str(conn.id),
+        "provider": conn.provider,
+        "display_name": conn.display_name,
+        "is_enabled": conn.is_enabled,
+        "webhook_key_id": conn.webhook_key_id,
+        "config": conn.config_json,
+    }
+
+
+@router.post(
+    "/integrations/telephony/{provider}/webhook",
+    dependencies=[
+        Depends(rate_limit("telephony_webhook", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))
+    ],
+)
+async def post_telephony_webhook(
+    provider: str,
+    request: Request,
+    x_organization_id: uuid.UUID | None = Header(default=None, alias="X-Organization-Id"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    x_signature: str | None = Header(default=None, alias="X-DialNest-Signature"),
+    x_timestamp: str | None = Header(default=None, alias="X-DialNest-Timestamp"),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Signature-verifiable, replay-protected idempotent telephony webhook receiver."""
+    settings: Settings = request.app.state.settings
+    raw_body = await request.body()
+    body = TelephonyWebhookRequest.model_validate_json(raw_body)
+
+    if x_signature is not None or x_timestamp is not None:
+        if x_organization_id is None:
+            raise UnauthorizedError("X-Organization-Id header is required for signed webhooks.")
+        verify_webhook_hmac_signature(
+            raw_body=raw_body,
+            timestamp_header=x_timestamp,
+            signature_header=x_signature,
+            secret=settings.TELEPHONY_WEBHOOK_SECRET,
+        )
+        org = session.scalar(select(Organization).where(Organization.id == x_organization_id))
+        if org is None or org.lifecycle_state != "active":
+            raise NotFoundError("Active organization not found.")
+        org_id = org.id
+    elif authorization is not None:
+        actor = get_current_actor(request=request, authorization=authorization, session=session)
+        ctx = get_tenant_context(
+            actor=actor,
+            x_organization_id=str(x_organization_id) if x_organization_id else None,
+            x_support_grant_id=None,
+            session=session,
+        )
+        if Permission.INTEGRATION_MANAGE.value not in ctx.effective_permissions:
+            raise ForbiddenError("Missing required permission: integration:manage")
+        org_id = ctx.organization_id
+    else:
+        raise UnauthorizedError(
+            "Webhook requires valid HMAC signature headers or authorized Bearer token."
+        )
+
+    apply_pg_tenant_context(session, org_id)
+    check_integration_enabled(session, organization_id=org_id, provider=provider)
     evt, duplicate = record_telephony_webhook_event(
         session,
-        organization_id=ctx.organization_id,
+        organization_id=org_id,
         provider=provider,
         external_event_id=body.external_event_id,
         event_type=body.event_type,
         payload=body.payload,
     )
     return {"event_id": str(evt.id), "status": evt.status, "duplicate": duplicate}
+
+
+@router.post(
+    "/recordings/{recording_id}/retry",
+    dependencies=[
+        Depends(rate_limit("recording_retry", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))
+    ],
+)
+def post_retry_recording(
+    recording_id: uuid.UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.RECORDING_UPLOAD.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Authorize manual retry for an eligible failed or completed recording."""
+    rec, job = retry_recording_processing(session, ctx=ctx, recording_id=recording_id)
+    return {
+        "recording_id": str(rec.id),
+        "processing_state": rec.processing_state,
+        "review_state": rec.review_state,
+        "job_id": str(job.id),
+    }
 
 
 @router.get("/recordings/{recording_id}")

@@ -14,6 +14,7 @@ from dialnest_api.application.onboarding_import_service import (
     preview_employee_csv_import,
 )
 from dialnest_api.domain.rbac_catalogue import Permission
+from dialnest_api.infrastructure.rate_limiter import rate_limit
 from dialnest_api.infrastructure.tenancy import TenantContext
 
 router = APIRouter(prefix="/onboarding", tags=["Onboarding"])
@@ -49,7 +50,11 @@ def post_import_preview(
     }
 
 
-@router.post("/employees/import-commit", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/employees/import-commit",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("bulk_import", limit_attr="RATE_LIMIT_SENSITIVE_PER_MINUTE"))],
+)
 def post_import_commit(
     body: CsvImportRequest,
     ctx: TenantContext = Depends(require_permission(Permission.MEMBER_INVITE.value)),

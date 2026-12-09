@@ -10,6 +10,7 @@ from dialnest_api.core.config import Settings, get_settings, validate_startup_co
 from dialnest_api.core.errors import register_exception_handlers
 from dialnest_api.core.logging import configure_logging
 from dialnest_api.infrastructure.db import create_db_engine, create_session_factory
+from dialnest_api.infrastructure.rate_limiter import SlidingWindowRateLimiter
 from dialnest_api.transport.middleware import RequestContextMiddleware
 from dialnest_api.transport.v1.router import api_v1_router
 
@@ -29,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.state.settings = cfg
+    app.state.rate_limiter = SlidingWindowRateLimiter(cfg)
     engine = create_db_engine(cfg)
     app.state.db_engine = engine
     app.state.db_session_factory = create_session_factory(engine)

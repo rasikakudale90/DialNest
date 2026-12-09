@@ -6,9 +6,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
@@ -156,6 +156,39 @@ def patch_team(
         unit_type=team.unit_type,
         parent_team_id=team.parent_team_id,
     )
+
+
+@router.get("/invitations")
+def list_invitations(
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    ctx: TenantContext = Depends(require_permission(Permission.MEMBER_READ.value)),
+    session: Session = Depends(get_db),
+) -> dict[str, object]:
+    stmt = select(Invitation).where(Invitation.organization_id == ctx.organization_id)
+    if status_filter:
+        stmt = stmt.where(Invitation.status == status_filter)
+    rows = list(session.scalars(stmt.order_by(desc(Invitation.created_at))).all())
+    page = rows[offset : offset + limit]
+    return {
+        "items": [
+            {
+                "id": str(inv.id),
+                "organization_id": str(inv.organization_id),
+                "email": inv.email,
+                "role_id": str(inv.role_id),
+                "team_id": str(inv.team_id) if inv.team_id else None,
+                "status": inv.status,
+                "expires_at": inv.expires_at.isoformat(),
+                "created_at": inv.created_at.isoformat(),
+            }
+            for inv in page
+        ],
+        "total": len(rows),
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.post(

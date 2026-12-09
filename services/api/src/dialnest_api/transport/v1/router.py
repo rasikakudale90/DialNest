@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from dialnest_api.transport.v1.ai import router as ai_router
 from dialnest_api.transport.v1.analytics import router as analytics_router
 from dialnest_api.transport.v1.audit import router as audit_router
+from dialnest_api.transport.v1.auth import router as auth_router
 from dialnest_api.transport.v1.crm import router as crm_router
 from dialnest_api.transport.v1.governance import router as governance_router
 from dialnest_api.transport.v1.health import router as health_router
@@ -21,6 +22,7 @@ from dialnest_api.transport.v1.recordings import router as recordings_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(auth_router)
 api_v1_router.include_router(organizations_router)
 api_v1_router.include_router(hierarchy_router)
 api_v1_router.include_router(rbac_router)

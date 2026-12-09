@@ -454,6 +454,61 @@ def list_recordings_scoped(
     return rows[offset : offset + limit], len(rows)
 
 
+def list_calls_scoped(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    contact_id: uuid.UUID | None = None,
+    lead_id: uuid.UUID | None = None,
+    disposition: str | None = None,
+    direction: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[CallRecord], int]:
+    stmt = select(CallRecord).where(CallRecord.organization_id == ctx.organization_id)
+    if contact_id is not None:
+        stmt = stmt.where(CallRecord.contact_id == contact_id)
+    if lead_id is not None:
+        stmt = stmt.where(CallRecord.lead_id == lead_id)
+    if disposition:
+        stmt = stmt.where(CallRecord.disposition == disposition)
+    if direction:
+        stmt = stmt.where(CallRecord.direction == direction)
+    if ctx.effective_scope in {AccessScope.SELF, AccessScope.ASSIGNED}:
+        stmt = stmt.where(CallRecord.membership_id == ctx.membership_id)
+    elif ctx.effective_scope in {AccessScope.TEAM, AccessScope.HIERARCHY}:
+        stmt = stmt.where(CallRecord.membership_id.in_(ctx.visible_membership_ids))
+    rows = list(session.scalars(stmt.order_by(desc(CallRecord.occurred_at))).all())
+    return rows[offset : offset + limit], len(rows)
+
+
+def get_call_scoped(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    call_id: uuid.UUID,
+) -> CallRecord:
+    call = session.scalar(
+        select(CallRecord).where(
+            CallRecord.id == call_id,
+            CallRecord.organization_id == ctx.organization_id,
+        )
+    )
+    if call is None:
+        raise NotFoundError("Call record not found.")
+    if (
+        ctx.effective_scope in {AccessScope.SELF, AccessScope.ASSIGNED}
+        and call.membership_id != ctx.membership_id
+    ):
+        raise NotFoundError("Call record not found.")
+    if (
+        ctx.effective_scope in {AccessScope.TEAM, AccessScope.HIERARCHY}
+        and call.membership_id not in ctx.visible_membership_ids
+    ):
+        raise NotFoundError("Call record not found.")
+    return call
+
+
 def record_telephony_webhook_event(
     session: Session,
     *,

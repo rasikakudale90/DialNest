@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,7 +12,10 @@ from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
 from dialnest_api.application.crm_service import create_task
-from dialnest_api.core.errors import ConflictError, NotFoundError
+from dialnest_api.application.notifications_service import emit_notification
+from dialnest_api.core.errors import ConflictError, ForbiddenError, NotFoundError
+from dialnest_api.core.logging import get_request_id
+from dialnest_api.domain.rbac_catalogue import AccessScope
 from dialnest_api.domain.recording_state import can_transition_processing_state
 from dialnest_api.infrastructure.ai_provider import (
     AiProviderAdapter,
@@ -124,6 +128,17 @@ def process_recording_job(
             rec.processing_state = "failed_terminal"
             rec.failure_category = "ai_retries_exhausted"
             rec.failure_reason = str(exc)[:400]
+            emit_notification(
+                session,
+                organization_id=job.organization_id,
+                recipient_membership_id=rec.uploaded_by_membership_id,
+                event_type="ai.processing_failed",
+                title="Recording AI processing failed",
+                body="A call recording exhausted retries and requires manual retry.",
+                idempotency_key=f"ai-failed:{job.id}",
+                resource_type="recording",
+                resource_id=str(rec.id),
+            )
         else:
             job.status = "failed_retryable"
             backoff_seconds = min(300, 15 * (2 ** (job.attempt_count - 1)))
@@ -142,6 +157,17 @@ def process_recording_job(
         rec.processing_state = "failed_terminal"
         rec.failure_category = "provider_permanent"
         rec.failure_reason = str(exc)[:400]
+        emit_notification(
+            session,
+            organization_id=job.organization_id,
+            recipient_membership_id=rec.uploaded_by_membership_id,
+            event_type="ai.processing_failed",
+            title="Recording AI processing failed",
+            body="A call recording could not be processed automatically.",
+            idempotency_key=f"ai-failed:{job.id}",
+            resource_type="recording",
+            resource_id=str(rec.id),
+        )
         session.flush()
         return job
 
@@ -314,6 +340,18 @@ def process_recording_job(
             item.status = "approved"
             item.approved_payload = act.payload
             item.reviewed_at = datetime.now(UTC)
+        elif item.status == "pending":
+            emit_notification(
+                session,
+                organization_id=job.organization_id,
+                recipient_membership_id=rec.uploaded_by_membership_id,
+                event_type="ai.approval_required",
+                title="AI follow-up suggestion awaiting approval",
+                body="An AI-suggested action is waiting in your approval queue.",
+                idempotency_key=f"ai-approval:{item.id}",
+                resource_type="recording",
+                resource_id=str(rec.id),
+            )
 
     rec.processing_state = "completed"
     if rec.review_state == "not_required":
@@ -322,6 +360,17 @@ def process_recording_job(
     rec.failure_reason = None
     job.status = "completed"
     job.lease_expires_at = None
+    emit_notification(
+        session,
+        organization_id=job.organization_id,
+        recipient_membership_id=rec.uploaded_by_membership_id,
+        event_type="ai.processing_completed",
+        title="Call intelligence ready",
+        body="Summary and insights are ready to review for your call recording.",
+        idempotency_key=f"ai-complete:{job.id}",
+        resource_type="recording",
+        resource_id=str(rec.id),
+    )
     session.flush()
     return job
 
@@ -516,3 +565,95 @@ def review_ai_approval_item(
         resource_id=str(item.id),
     )
     return item
+
+
+def retry_recording_processing(
+    session: Session,
+    *,
+    ctx: TenantContext,
+    recording_id: uuid.UUID,
+) -> tuple[Recording, ProcessingJob]:
+    """Authorize and enqueue manual retry for an eligible recording without erasing reviews."""
+    rec = session.scalar(
+        select(Recording).where(
+            Recording.id == recording_id,
+            Recording.organization_id == ctx.organization_id,
+        )
+    )
+    if rec is None or rec.retention_state == "deleted":
+        raise NotFoundError("Recording not found.")
+    if (
+        ctx.effective_scope in {AccessScope.SELF, AccessScope.ASSIGNED}
+        and rec.uploaded_by_membership_id != ctx.membership_id
+    ):
+        raise ForbiddenError("You do not have permission to retry this recording.")
+    if rec.upload_state != "validated":
+        raise ConflictError(
+            "Only validated recordings can be retried; re-upload invalid audio instead."
+        )
+    if rec.processing_state not in {"failed_retryable", "failed_terminal", "completed"}:
+        raise ConflictError(
+            f"Recording in state '{rec.processing_state}' is not eligible for manual retry."
+        )
+    if not can_transition_processing_state(rec.processing_state, "queued"):
+        raise ConflictError("Recording cannot transition to queued state.")
+
+    rec.processing_state = "queued"
+    rec.failure_category = None
+    rec.failure_reason = None
+
+    job = ProcessingJob(
+        organization_id=ctx.organization_id,
+        recording_id=rec.id,
+        job_type="recording_ai_pipeline",
+        idempotency_key=f"pipeline:{ctx.organization_id}:{rec.id}:manual:{uuid.uuid4().hex[:12]}",
+        status="queued",
+        request_id=get_request_id(),
+    )
+    session.add(job)
+    session.flush()
+    record_audit_event(
+        session,
+        organization_id=ctx.organization_id,
+        actor_user_id=ctx.user_id,
+        action="recording.manual_retry_queued",
+        resource_type="recording",
+        resource_id=str(rec.id),
+        metadata={"job_id": str(job.id)},
+    )
+    return rec, job
+
+
+def dispatch_queued_outbox_jobs(
+    session: Session,
+    *,
+    broker_sender: Callable[[uuid.UUID], None],
+    limit: int = 50,
+) -> int:
+    """Relay queued/due transactional outbox jobs to Celery idempotently."""
+    now = datetime.now(UTC)
+    jobs = list(
+        session.scalars(
+            select(ProcessingJob)
+            .where(
+                ProcessingJob.status.in_(["queued", "failed_retryable"]),
+                ProcessingJob.dispatched_at.is_(None),
+            )
+            .limit(limit)
+        ).all()
+    )
+    dispatched = 0
+    for job in jobs:
+        if job.next_retry_at is not None:
+            retry_at = (
+                job.next_retry_at
+                if job.next_retry_at.tzinfo
+                else job.next_retry_at.replace(tzinfo=UTC)
+            )
+            if retry_at > now:
+                continue
+        broker_sender(job.id)
+        job.dispatched_at = now
+        dispatched += 1
+    session.flush()
+    return dispatched
