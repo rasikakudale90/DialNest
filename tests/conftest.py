@@ -10,6 +10,7 @@ import pytest
 from dialnest_api.core.config import Settings
 from dialnest_api.infrastructure import models as _models  # noqa: F401
 from dialnest_api.infrastructure import models_crm as _models_crm  # noqa: F401
+from dialnest_api.infrastructure import models_ops as _models_ops  # noqa: F401
 from dialnest_api.infrastructure import models_recordings as _models_rec  # noqa: F401
 from dialnest_api.infrastructure.db import Base
 from dialnest_api.main import create_app

@@ -11,6 +11,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.audit_service import record_audit_event
+from dialnest_api.application.operations_service import check_upload_capacity_safeguard
 from dialnest_api.core.config import Settings
 from dialnest_api.core.errors import ConflictError, ForbiddenError, NotFoundError
 from dialnest_api.core.logging import get_request_id
@@ -192,6 +193,9 @@ def init_upload_session(
         raise ConflictError(f"Unsupported audio MIME type: {normalized_mime}")
     if declared_bytes <= 0 or declared_bytes > settings.UPLOAD_MAX_BYTES:
         raise ConflictError(f"Upload exceeds configured limit ({settings.UPLOAD_MAX_BYTES} bytes).")
+    check_upload_capacity_safeguard(
+        session, organization_id=ctx.organization_id, declared_bytes=declared_bytes
+    )
 
     match_status = "unmatched"
     match_confidence: float | None = None
