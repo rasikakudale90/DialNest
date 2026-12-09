@@ -1,6 +1,6 @@
 # DialNest Data Model & Tenancy Rules
 
-## Core Entity Groups (Migrations `0001` – `0007`)
+## Core Entity Groups (Migrations `0001` – `0008`)
 
 - **Identity & Tenancy:** `users`, `organizations`, `teams` (hierarchical tree), `roles`, `role_permissions`, `organization_memberships`, `membership_roles`, `invitations`, `platform_support_grants`, `audit_events`.
 - **Universal CRM:** `pipelines`, `pipeline_stages`, `accounts`, `contacts`, `leads`, `opportunities` (`amount_minor` + `currency_code`), `stage_history`, `activities`, `tasks`, `call_dispositions`, `excluded_phone_numbers`.
