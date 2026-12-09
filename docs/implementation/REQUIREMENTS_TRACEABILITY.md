@@ -52,8 +52,8 @@
 | `FR-OPS-002` | Configurable upload/processing capacity safeguards with clear delay/reject reasons | P0 | `operations`, `recordings` | `ADR-003` | Phase 5/6 safeguard tests | Designed | Pending Phase 5 |
 | `TEN-001..011` | Mandatory org ID, server-side tenant validation, RLS/central scoping, negative tests | P0 | `tenancy` | `ADR-002` | Phase 2–7 isolation suite | Designed | Pending Phase 2 |
 | `JOB-001..010` | Durable job IDs, outbox handoff, idempotency, bounded retries, crash recovery | P0 | `operations`, `ai_intelligence` | `ADR-003` | Phase 5 worker recovery tests | Designed | Pending Phase 5 |
-| `API-001..010` | Auth, server authz, validation, error envelope, OpenAPI, pagination, rate limits | P0 | `services/api` | `ADR-001` | Phase 1–7 API integration tests | Designed | Pending Phase 1 |
-| `SEC-001..015` | TLS, secret hygiene, private signed storage, injection/IDOR/CSRF defense, backups | P0 | Cross-cutting | `THREAT_MODEL` | Phase 1–7 security tests | Designed | Pending Phase 1 |
+| `API-001..010` | Auth, server authz, validation, error envelope, OpenAPI, pagination, rate limits | P0 | `services/api` | `ADR-001` | Phase 1 error/health/OpenAPI tests; Phase 2–7 API tests | In Progress | Phase 1 error envelope, request IDs & OpenAPI verified; auth/pagination in Phase 2–3 |
+| `SEC-001..015` | TLS, secret hygiene, private signed storage, injection/IDOR/CSRF defense, backups | P0 | Cross-cutting | `THREAT_MODEL` | Phase 1 config/redaction tests; Phase 2–7 security tests | In Progress | Phase 1 fail-fast config & log redaction verified |
 
 ---
 

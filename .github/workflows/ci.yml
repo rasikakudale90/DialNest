@@ -1,0 +1,71 @@
+name: DialNest Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dialnest
+          POSTGRES_PASSWORD: dialnest_ci_password
+          POSTGRES_DB: dialnest_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://dialnest:dialnest_ci_password@localhost:5432/dialnest_test
+      REDIS_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/1
+      AUTH_ALLOW_LOCAL_HS256: "true"
+      AUTH_JWT_SECRET: "ci-only-test-secret-minimum-32-characters-long"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install backend packages
+        run: pip install -e "services/api[dev]" -e "services/worker"
+
+      - name: Lint and format check
+        run: |
+          ruff check services database tests scripts
+          ruff format --check services database tests scripts
+
+      - name: Type check
+        run: mypy services/api/src services/worker/src
+
+      - name: Verify database migrations on clean PostgreSQL
+        run: alembic -c database/alembic.ini upgrade head
+
+      - name: Verify OpenAPI contract is up to date
+        run: |
+          python scripts/export_openapi.py
+          git diff --exit-code packages/contracts/openapi.json
+
+      - name: Run test suite
+        run: pytest
