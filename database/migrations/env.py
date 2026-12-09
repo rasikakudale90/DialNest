@@ -8,6 +8,7 @@ from alembic import context
 from dialnest_api.core.config import get_settings
 from dialnest_api.infrastructure import models as _models  # noqa: F401
 from dialnest_api.infrastructure import models_crm as _models_crm  # noqa: F401
+from dialnest_api.infrastructure import models_recordings as _models_rec  # noqa: F401
 from dialnest_api.infrastructure.db import Base
 from sqlalchemy import engine_from_config, pool
 

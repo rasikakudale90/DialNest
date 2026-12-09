@@ -15,7 +15,7 @@ def create_celery_app() -> Celery:
         "dialnest_worker",
         broker=settings.CELERY_BROKER_URL,
         backend=settings.CELERY_RESULT_BACKEND,
-        include=["dialnest_worker.tasks.health"],
+        include=["dialnest_worker.tasks.health", "dialnest_worker.tasks.ai_tasks"],
     )
     app.conf.update(
         task_serializer="json",
