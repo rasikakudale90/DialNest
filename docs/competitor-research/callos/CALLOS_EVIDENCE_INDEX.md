@@ -1,0 +1,26 @@
+# CallOS Evidence Index
+
+**Crawl Window:** 2026-12-08T18:55Z – 19:08Z  
+**Privacy Note:** The live customer workspace displayed real business phone numbers, contact names, employee names, and an organization device connect code. Raw screenshot artifacts remain in the local agent artifact directory only (outside Git-tracked workspace paths) and are **not** embedded or copied into repository docs so customer PII is never committed to source control.
+
+---
+
+## Captured Visual Evidence
+
+| # | Screen / Route | Viewport | Local Artifact Screenshot Path | What This Evidence Proves |
+|---|---|---|---|---|
+| 1 | `/Dashboard` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\46\media_0.png` | Complete Dashboard hierarchy, `0m 0s` Avg Talk Time bug, left-compressed line/bar charts, Today/Yesterday/Last Week cards, Detailed Analytics tabs |
+| 2 | `/CallLogs` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\90\media_0.png` | 15-column Call Logs grid, toolbar (`Excel Export`, `Reset Layout`, `Clear Filters`, `Columns`, `Search`), Action badges, horizontal column clipping at 1440px |
+| 3 | `/CallLogs` + Contact Timeline Drawer | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\108\media_0.png` | Slide-over Contact Timeline drawer, 4 summary tiles, filter pills, inline audio player, `Summary`/`Transcript` tabs, BANT/Objections, sticky `Call`/`WhatsApp` footer |
+| 4 | `/CallReport/{callId}?source=calllogs` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\129\media_0.png` | Full AI Call Audit: overall score, 90-day benchmarks, `Confidence: medium`, Lead & Follow-up form, BANT Discovery Depth, Strengths/Gaps, Objection Handling, `Say It Better` rewrites, Closing Quality, Next Steps, Coaching, Romanized Marathi/Hinglish chat transcript |
+| 5 | `/Transcribe` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\149\media_0.png` | 3-step onboarding banner, transcription queue grid (`Pending`/`Completed` badges, yellow manual trigger button, audio play, eye report link) |
+| 6 | `/OpportunitiesClosed` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\157\media_0.png` | `Opportunities Summary`, `Opportunities`, `Repeat Client` tabs, filters, Deal Status donut, Close Deal flow |
+| 7 | `/Organization/Employees/Report` (`Summary`) | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\177\media_0.png` | 9 report tabs, shared filter bar + `Exclude Numbers`, Call Type Summary, Key Metrics, 21-column Employee Summary table (with rightmost `Outgoing` clipping at 1440px) |
+| 8 | `/Organization/Employees/Report?tab=monthly` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\193\media_0.png` | Monthly employee-by-day calendar heatmap, metric selector (`WhatsApp Calls`), `Source` filter, `Idle working days` KPI |
+| 9 | `/Organization/Employees` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\205\media_0.png` | Employee list, Working/Non-Working hours, Last Call/Recording timestamps, Trashed Employees toggle |
+| 10 | `/Integrations` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\239\media_0.png` | Delivery KPI cards, empty Connections state, pre-built catalog (LeadSquared, Zoho Flow, Odoo, B2B Bricks, Zapier, Pabbly, Make, Custom webhook) |
+| 11 | `/Subscription` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\264\media_0.png` | Starter/Growth pricing cards, 5 GB Recording Storage & Transcribe packs, Razorpay UPI/eMandate banner |
+| 12 | `/Organization/Settings` | `1440×900` (fullPage) | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\277\media_0.png` | 5 settings tabs (`Organization`, `Change Password`, `Subscription`, `Invoice`, `Email Notifications`) |
+| 13 | `/Dashboard` (Tablet) | `768×1024` | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\292\media_0.png` | Uncollapsed sidebar squeezing main content width and wrapping topbar text |
+| 14 | `/Dashboard` (Mobile) | `390×844` | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\302\media_0.png` | Collapsed sidebar, cramped 3–4 line top header clipping slightly, horizontal table overflow on Pipeline card |
+| 15 | `https://callos.in/` (Public Landing) | `1440×900` | `C:\Users\Rasika\.gemini\antigravity\brain\09c582cc-6d6c-45a5-a20c-f51bd2a3ed9f\.system_generated\steps\319\media_0.png` | Public navigation, positioning, supported Android OEMs/OS, Play Store app `com.innovura.callos`, ISO/GDPR trust badges |

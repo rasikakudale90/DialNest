@@ -1,0 +1,68 @@
+# DialNest Requirements Traceability Matrix (RTM)
+
+**Status Vocabulary (SRS §21):** `Not Started` | `Designed` | `In Progress` | `Implemented` | `Verified` | `Deferred` | `Blocked` | `Rejected`  
+*Note: `Verified` requires executed automated test evidence after final edits.*
+
+---
+
+## P0 Functional, Security, AI, Recording & Operations Requirements
+
+| Requirement ID | Requirement summary | Priority | Module | Design/ADR | Test(s) | Status | Evidence / blocker |
+|---|---|---|---|---|---|---|---|
+| `FR-ADM-001` | Create & manage tenant organizations with lifecycle state and owner | P0 | `organizations` | `ADR-001`, `ADR-002` | Phase 2 org tests | Designed | Pending Phase 2 |
+| `FR-ADM-002` | Super Admin ops without routine tenant content access; audited support grants | P0 | `governance`, `rbac` | `ADR-002`, `THREAT_MODEL` | Phase 2 support-grant tests | Designed | Pending Phase 2 |
+| `FR-ADM-003` | Configure org identity, locale, timezone, working hours, workspace defaults | P0 | `organizations` | `ADR-001`, `ADR-002` | Phase 2/3 settings tests | Designed | Pending Phase 2 |
+| `FR-ONB-001` | Self-registration & invitation-based joining with verified membership | P0 | `identity`, `organizations` | `ADR-003` | Phase 2 onboarding tests | Designed | Pending Phase 2 |
+| `FR-ONB-002` | Manual, invite, and CSV/Excel employee import with row preview & validation | P0 | `organizations` | `IMPLEMENTATION_PLAN` | Phase 3 import tests | Designed | Pending Phase 3 |
+| `FR-ORG-001` | Configurable org hierarchy units and manager reporting lines | P0 | `organizations`, `rbac` | `ADR-002` | Phase 2 hierarchy scope tests | Designed | Pending Phase 2 |
+| `FR-RBAC-001` | Predefined roles + custom roles from explicit permissions and scopes | P0 | `rbac` | `ADR-001` | Phase 2 RBAC unit/API tests | Designed | Pending Phase 2 |
+| `FR-RBAC-002` | Prevent privilege escalation and enforce least-privilege record/action scope | P0 | `rbac`, `tenancy` | `THREAT_MODEL` | Phase 2 escalation tests | Designed | Pending Phase 2 |
+| `FR-RBAC-003` | Separate sensitive permissions (export, audio, role changes, retention, AI autonomy) | P0 | `rbac` | `THREAT_MODEL` | Phase 2/3/6 permission tests | Designed | Pending Phase 2 |
+| `FR-MOB-001..003` | Android setup flow, recording exposure check, explicit auth & revocation | P0 | `recordings` (API) / `apps/android` (UI) | `ADR-004` | Backend API Phase 5; Android deferred | Designed | Android UI deferred per `ADR-004` |
+| `FR-CALL-001` | Capture permitted call metadata & SIM context; mark unavailable fields explicitly | P0 | `recordings`, `crm` | `IMPLEMENTATION_PLAN` | Phase 5 call metadata tests | Designed | Pending Phase 5 |
+| `FR-CALL-002` | Never claim universal recording or independently record SIM calls | P0 | `recordings` | `ADR-004` | Policy & API validation | Designed | Pending Phase 5 |
+| `FR-CALL-003` | Manual audio file import/upload fallback | P0 | `recordings` | `ADR-003` | Phase 5 upload tests | Designed | Pending Phase 5 |
+| `FR-CALL-004` | Detect duplicate uploads and prevent duplicate processing idempotently | P0 | `recordings` | `ADR-003` | Phase 5 idempotency tests | Designed | Pending Phase 5 |
+| `FR-CALL-005` | Associate recordings to calls only with sufficient evidence; review queue for uncertain | P0 | `recordings` | `IMPLEMENTATION_PLAN` | Phase 5 match-review tests | Designed | Pending Phase 5 |
+| `FR-CALL-006` | Full recording lifecycle state machine (upload → processing → review → retention/delete) | P0 | `recordings` | `ADR-003` | Phase 5 state-machine tests | Designed | Pending Phase 5 |
+| `FR-CTI-002` | Idempotent provider event/webhook handling with outage/duplicate recovery | P0 | `recordings` | `ADR-003` | Phase 5 webhook tests | Designed | Pilot telephony vendor open |
+| `FR-AI-001` | Transcripts with speaker/time cues and visible processing state | P0 | `ai_intelligence` | `ADR-003` | Phase 5 worker AI tests | Designed | Pending Phase 5 |
+| `FR-AI-002` | Call summaries & structured insights linked to transcript/audio evidence | P0 | `ai_intelligence` | `ADR-003` | Phase 5 evidence tests | Designed | Pending Phase 5 |
+| `FR-AI-003` | Expose confidence/uncertainty; block low-confidence claims as verified fact | P0 | `ai_intelligence` | `ADR-003` | Phase 5 confidence tests | Designed | Pending Phase 5 |
+| `FR-AI-004` | Authorized user correction of transcripts & extractions with provenance; survive reruns | P0 | `ai_intelligence` | `ADR-003` | Phase 5 correction tests | Designed | Pending Phase 5 |
+| `FR-AI-005` | Org-configurable AI autonomy and approval policy by action type | P0 | `ai_intelligence` | `ADR-003` | Phase 5 autonomy policy tests | Designed | Pending Phase 5 |
+| `FR-AI-006` | Approval queue before external messages or consequential CRM writes | P0 | `ai_intelligence`, `crm` | `ADR-003` | Phase 5 approval queue tests | Designed | Pending Phase 5 |
+| `FR-CRM-001` | Create, view, update, search, archive contacts & leads with configurable fields | P0 | `crm` | `ADR-002` | Phase 3 CRM tests | Designed | Pending Phase 3 |
+| `FR-CRM-002` | Configurable pipelines/stages, ownership, reassignment, stage history | P0 | `crm` | `ADR-002` | Phase 3 pipeline tests | Designed | Pending Phase 3 |
+| `FR-CRM-003` | Chronological customer timeline (calls, notes, tasks, stage changes) | P0 | `crm` | `IMPLEMENTATION_PLAN` | Phase 3 timeline tests | Designed | Pending Phase 3 |
+| `FR-CRM-004` | Tasks & follow-ups created manually or from approved AI suggestions | P0 | `crm`, `ai_intelligence` | `IMPLEMENTATION_PLAN` | Phase 3 & 5 task tests | Designed | Pending Phase 3 |
+| `FR-CRM-005` | Detect duplicate contacts/leads and provide review/merge preserving history | P0 | `crm` | `IMPLEMENTATION_PLAN` | Phase 3 dedup/merge tests | Designed | Pending Phase 3 |
+| `FR-CRM-006` | Manage accounts/companies linked to contacts, leads, and deals | P0 | `crm` | `ADR-002` | Phase 3 account tests | Designed | Pending Phase 3 |
+| `FR-CRM-007` | Manage opportunities/deals with owner, stage, history, minor-unit amount, close date | P0 | `crm` | `ADR-002` | Phase 3 deal tests | Designed | Pending Phase 3 |
+| `FR-CRM-008` | Customer notes and activities with actor, timestamp, and source | P0 | `crm` | `ADR-002` | Phase 3 activity tests | Designed | Pending Phase 3 |
+| `FR-AN-001` | Role-scoped analytics for pipeline, activity, follow-ups, call processing, outcomes | P0 | `analytics` | `IMPLEMENTATION_PLAN` | Phase 6 analytics tests | Designed | Pending Phase 6 |
+| `FR-AN-003` | Distinguish missing/unavailable vs zero; expose freshness & scope | P0 | `analytics` | `IMPLEMENTATION_PLAN` | Phase 6 metric gap tests | Designed | Pending Phase 6 |
+| `FR-NOT-001` | Notifications for assignments, approvals, processing outcomes, policy events | P0 | `notifications` | `ADR-003` | Phase 6 notification + SSE tests | Designed | Push provider open (`ADR-003`) |
+| `FR-GOV-001` | Immutable audit trail for auth, RBAC, access, export, AI, and admin events | P0 | `governance` | `THREAT_MODEL` | Phase 2–7 audit tests | Designed | Pending Phase 2 |
+| `FR-GOV-002` | Org retention rules and deletion requests with completion evidence & holds | P0 | `governance`, `recordings` | `IMPLEMENTATION_PLAN` | Phase 7 retention/deletion tests | Designed | Retention defaults open |
+| `FR-GOV-003` | Strict tenant isolation across records, media, search, analytics, exports, jobs | P0 | `tenancy` | `ADR-002` | Phase 2–7 cross-tenant suite | Designed | Pending Phase 2 |
+| `FR-GOV-004` | Honor revocation of recording access and block new sync until restored | P0 | `recordings`, `governance` | `IMPLEMENTATION_PLAN` | Phase 5 revocation tests | Designed | Pending Phase 5 |
+| `FR-GOV-005` | Data minimization, access review support, privacy notice config | P0 | `governance` | `THREAT_MODEL` | Phase 7 governance tests | Designed | Legal review open |
+| `FR-OPS-001` | Track tenant-scoped recording duration/size, processing state, retries, AI ops | P0 | `operations` | `ADR-001` | Phase 6 usage tests | Designed | Pending Phase 6 |
+| `FR-OPS-002` | Configurable upload/processing capacity safeguards with clear delay/reject reasons | P0 | `operations`, `recordings` | `ADR-003` | Phase 5/6 safeguard tests | Designed | Pending Phase 5 |
+| `TEN-001..011` | Mandatory org ID, server-side tenant validation, RLS/central scoping, negative tests | P0 | `tenancy` | `ADR-002` | Phase 2–7 isolation suite | Designed | Pending Phase 2 |
+| `JOB-001..010` | Durable job IDs, outbox handoff, idempotency, bounded retries, crash recovery | P0 | `operations`, `ai_intelligence` | `ADR-003` | Phase 5 worker recovery tests | Designed | Pending Phase 5 |
+| `API-001..010` | Auth, server authz, validation, error envelope, OpenAPI, pagination, rate limits | P0 | `services/api` | `ADR-001` | Phase 1–7 API integration tests | Designed | Pending Phase 1 |
+| `SEC-001..015` | TLS, secret hygiene, private signed storage, injection/IDOR/CSRF defense, backups | P0 | Cross-cutting | `THREAT_MODEL` | Phase 1–7 security tests | Designed | Pending Phase 1 |
+
+---
+
+## Deferred / Pending Owner-Approval Items
+
+| ID | Summary | Priority | Status | Notes |
+|---|---|---|---|---|
+| `WEB-001..012` | Next.js Web Workspace UI | P0 | **Deferred** (per `ADR-004`) | Owner will supply UI/UX designs after backend completion |
+| `AND-001..012` | Android Employee App | P0 | **Deferred** (per `ADR-004`) | Awaits backend completion & Kotlin/device matrix confirmation |
+| `FR-CTI-001`, `FR-INT-001` | Live Cloud Telephony Provider Connector | P1 (pilot-gated P0) | **Blocked** | No pilot telephony vendor selected yet; webhook contract built in Phase 5 |
+| `PROPOSED-CRM-009` | Call-Log Contact Timeline aggregation support | P0/P1 | **Designed** (`PROPOSED`) | Backend timeline API naturally supports both `/crm` and `/calls` drawer |
+| `PROPOSED-CALL-007`, `PROPOSED-AI-008`, `PROPOSED-AN-004`, `PROPOSED-MOB-004`, `PROPOSED-INT-003` | CallOS-discovered enhancements | P1/P2 | **Not Started** (`PROPOSED`) | Pending explicit product-owner prioritization |
