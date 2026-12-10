@@ -36,30 +36,32 @@ export function AppShell({
 
   return (
     <LenisProvider>
-      <div className="flex min-h-screen bg-[var(--dn-color-app-bg)] text-[var(--dn-color-text-primary)]">
-        <Sidebar
-          permissions={permissions}
-          collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((prev) => !prev)}
-          mobileOpen={mobileOpen}
-          onCloseMobile={() => setMobileOpen(false)}
-          deviceConnectCode={deviceConnectCode}
-        />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar
-            title={title}
-            organizationName={organizationName}
+      <div className="min-h-screen bg-[var(--dn-color-outer-surround)] lg:p-3">
+        <div className="flex min-h-[calc(100vh-24px)] overflow-hidden bg-[var(--dn-color-app-bg)] text-[var(--dn-color-text-primary)] lg:rounded-[16px] lg:border lg:border-[rgb(133_134_175/35%)] lg:shadow-[var(--dn-shadow-popover)]">
+          <Sidebar
+            permissions={permissions}
+            collapsed={collapsed}
+            onToggleCollapse={() => setCollapsed((prev) => !prev)}
+            mobileOpen={mobileOpen}
+            onCloseMobile={() => setMobileOpen(false)}
             deviceConnectCode={deviceConnectCode}
-            userEmail={userEmail}
-            userName={userName}
-            unreadNotifications={unreadNotifications}
-            onOpenMobileMenu={() => setMobileOpen(true)}
-            onSwitchOrganization={onSwitchOrganization}
-            onSignOut={onSignOut}
           />
-          <main className="flex-1 p-[var(--dn-page-padding)]">
-            <MotionReveal className="mx-auto max-w-[1440px]">{children}</MotionReveal>
-          </main>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Topbar
+              title={title}
+              organizationName={organizationName}
+              deviceConnectCode={deviceConnectCode}
+              userEmail={userEmail}
+              userName={userName}
+              unreadNotifications={unreadNotifications}
+              onOpenMobileMenu={() => setMobileOpen(true)}
+              onSwitchOrganization={onSwitchOrganization}
+              onSignOut={onSignOut}
+            />
+            <main className="flex-1 p-[var(--dn-page-padding)]">
+              <MotionReveal className="mx-auto max-w-[1440px]">{children}</MotionReveal>
+            </main>
+          </div>
         </div>
       </div>
     </LenisProvider>

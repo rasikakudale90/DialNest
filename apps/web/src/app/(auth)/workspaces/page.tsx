@@ -89,8 +89,8 @@ export default function WorkspacesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--dn-color-app-bg)] px-4 py-8">
-      <div className="mx-auto max-w-3xl space-y-5">
+    <div className="min-h-screen bg-[var(--dn-color-outer-surround)] px-4 py-8">
+      <div className="mx-auto max-w-3xl space-y-5 rounded-[16px] border border-[rgb(133_134_175/35%)] bg-[var(--dn-color-app-bg)] p-6 shadow-[var(--dn-shadow-popover)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[20px] font-semibold text-[var(--dn-color-text-strong)]">

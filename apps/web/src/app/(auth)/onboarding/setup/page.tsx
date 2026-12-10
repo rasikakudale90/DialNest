@@ -64,8 +64,8 @@ export default function OnboardingSetupPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--dn-color-app-bg)] p-4">
-      <Card className="w-full max-w-lg">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--dn-color-outer-surround)] p-4">
+      <Card className="w-full max-w-lg shadow-[var(--dn-shadow-popover)]">
         <CardHeader>
           <div>
             <CardTitle>Set up your DialNest organization</CardTitle>

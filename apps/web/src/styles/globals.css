@@ -48,6 +48,14 @@ body {
   background: linear-gradient(135deg, #f0a830 0%, #bd7945 100%);
 }
 
+.dn-btn-gradient {
+  background: linear-gradient(135deg, #2537b9 0%, #398f91 100%);
+}
+
+.dn-btn-gradient:hover {
+  background: linear-gradient(135deg, #1e2d9b 0%, #2f7b7d 100%);
+}
+
 .dn-card {
   background-color: var(--dn-color-card);
   border: 1px solid var(--dn-color-border-card);
