@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-dn-canvas: var(--dn-palette-canvas);
+  --color-dn-muted-lavender: var(--dn-palette-muted-lavender);
+  --color-dn-cool-grey: var(--dn-palette-cool-grey);
+  --color-dn-deep-navy: var(--dn-palette-deep-navy);
+  --color-dn-slate-lavender: var(--dn-palette-slate-lavender);
+  --color-dn-dark-blue-grey: var(--dn-palette-dark-blue-grey);
+  --color-dn-copper: var(--dn-palette-copper);
+  --color-dn-vivid-blue: var(--dn-palette-vivid-blue);
+  --color-dn-outer-lavender: var(--dn-palette-outer-lavender-sampled);
+  --color-dn-sidebar: var(--dn-color-sidebar);
+  --color-dn-chart-teal: var(--dn-color-chart-teal);
+  --color-dn-success: var(--dn-color-success);
+  --color-dn-warning: var(--dn-color-warning);
+  --color-dn-danger: var(--dn-color-danger);
+  --color-dn-info: var(--dn-color-info);
+  --font-sans: var(--dn-font-sans);
+}
+
+html,
+body {
+  background-color: var(--dn-color-app-bg);
+  color: var(--dn-color-text-primary);
+  font-family: var(--dn-font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dn-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.dn-card {
+  background-color: var(--dn-color-card);
+  border: 1px solid var(--dn-color-border-card);
+  border-radius: var(--dn-radius-card);
+  box-shadow: var(--dn-shadow-card);
+}
+
+.dn-card-interactive {
+  transition:
+    border-color var(--dn-motion-normal) ease,
+    box-shadow var(--dn-motion-normal) ease,
+    transform var(--dn-motion-fast) ease;
+}
+
+.dn-card-interactive:hover {
+  border-color: var(--dn-color-border-card-hover);
+  box-shadow: var(--dn-shadow-popover);
+}
+
+.dn-chart-area {
+  background: linear-gradient(
+    180deg,
+    rgb(37 55 185 / 16%) 0%,
+    rgb(37 55 185 / 5%) 58%,
+    rgb(37 55 185 / 0%) 100%
+  );
+}
+
+/* Palette-aware loading shimmer (lavender-grey to white) */
+@keyframes dn-shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.dn-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgb(190 190 217 / 24%) 25%,
+    rgb(255 255 255 / 80%) 50%,
+    rgb(190 190 217 / 24%) 75%
+  );
+  background-size: 200% 100%;
+  animation: dn-shimmer-sweep 1.5s ease-in-out infinite;
+}
+
+:focus-visible {
+  outline: 2px solid var(--dn-palette-vivid-blue);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-shimmer {
+    animation: none;
+    background: rgb(190 190 217 / 28%);
+  }
+
+  .dn-card-interactive {
+    transition: none;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+  }
+}

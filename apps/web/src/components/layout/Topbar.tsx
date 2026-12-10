@@ -1,0 +1,96 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Bell, Building2, LogOut, Menu } from "lucide-react";
+
+export interface TopbarProps {
+  title?: string;
+  organizationName?: string;
+  userEmail?: string;
+  userName?: string;
+  unreadNotifications?: number;
+  onOpenMobileMenu: () => void;
+  onSwitchOrganization?: () => void;
+  onSignOut?: () => void;
+}
+
+export function Topbar({
+  title = "Workspace",
+  organizationName,
+  userEmail,
+  userName,
+  unreadNotifications = 0,
+  onOpenMobileMenu,
+  onSwitchOrganization,
+  onSignOut,
+}: TopbarProps) {
+  return (
+    <header className="sticky top-0 z-30 flex h-[var(--dn-header-height)] items-center justify-between gap-3 border-b border-[var(--dn-color-border-card)] bg-[var(--dn-color-card)] px-4 lg:px-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Open navigation menu"
+          className="inline-flex rounded-[var(--dn-radius-control)] p-1.5 text-[var(--dn-color-text-secondary)] hover:bg-[var(--dn-palette-canvas)] hover:text-[var(--dn-color-text-strong)] lg:hidden"
+        >
+          <Menu className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <span className="truncate text-[14px] font-semibold text-[var(--dn-color-text-strong)]">
+          {title}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {organizationName && (
+          <button
+            type="button"
+            onClick={onSwitchOrganization}
+            title="Switch active organization"
+            className="inline-flex items-center gap-1.5 rounded-[var(--dn-radius-pill)] border border-[var(--dn-color-border-card)] bg-[var(--dn-palette-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--dn-color-text-strong)] hover:border-[var(--dn-color-border-card-hover)]"
+          >
+            <Building2 className="h-3.5 w-3.5 text-[var(--dn-color-sidebar)]" aria-hidden="true" />
+            <span className="max-w-[140px] truncate">{organizationName}</span>
+          </button>
+        )}
+
+        <Link
+          href="/notifications"
+          aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ""}`}
+          className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-control)] border border-[var(--dn-color-border-card)] bg-[var(--dn-color-card)] text-[var(--dn-color-text-secondary)] hover:border-[var(--dn-color-border-card-hover)] hover:text-[var(--dn-color-text-strong)]"
+        >
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          {unreadNotifications > 0 && (
+            <span className="dn-tabular absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--dn-color-primary)] px-1 text-[9.5px] font-semibold text-white">
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
+        </Link>
+
+        {(userName || userEmail) && (
+          <div className="hidden items-center gap-2 border-l border-[var(--dn-color-divider)] pl-2.5 sm:flex">
+            <div className="text-right leading-tight">
+              <p className="text-[12px] font-medium text-[var(--dn-color-text-strong)]">
+                {userName ?? userEmail}
+              </p>
+              {userName && userEmail && (
+                <p className="text-[10.5px] text-[var(--dn-color-text-secondary)]">{userEmail}</p>
+              )}
+            </div>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-control)] text-[var(--dn-color-text-secondary)] hover:bg-[var(--dn-palette-canvas)] hover:text-[var(--dn-color-danger)]"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,71 @@
+:root {
+  /* Reference published palette (SaaSlu Dribbble source of truth) */
+  --dn-palette-canvas: #f5f5fa;
+  --dn-palette-muted-lavender: #8586af;
+  --dn-palette-cool-grey: #b5c0c8;
+  --dn-palette-deep-navy: #123553;
+  --dn-palette-slate-lavender: #70739b;
+  --dn-palette-dark-blue-grey: #30414c;
+  --dn-palette-copper: #bd7945;
+  --dn-palette-vivid-blue: #2537b9;
+  --dn-palette-outer-lavender-sampled: #bebed9;
+
+  /* Surfaces */
+  --dn-color-app-bg: #f5f5fa;
+  --dn-color-card: #ffffff;
+  --dn-color-card-subtle: #f5f5fa;
+  --dn-color-sidebar: #477f99;
+  --dn-color-sidebar-hover: rgb(255 255 255 / 12%);
+  --dn-color-sidebar-active: #ffffff;
+  --dn-color-outline: #8586af;
+  --dn-color-border-card: rgb(133 134 175 / 28%);
+  --dn-color-border-card-hover: rgb(133 134 175 / 55%);
+  --dn-color-divider: rgb(181 192 200 / 55%);
+
+  /* Text */
+  --dn-color-text-primary: #30414c;
+  --dn-color-text-strong: #123553;
+  --dn-color-text-secondary: #70739b;
+  --dn-color-text-on-sidebar: #ffffff;
+  --dn-color-text-on-sidebar-muted: rgb(255 255 255 / 78%);
+  --dn-color-text-disabled: #8586af;
+
+  /* Actions & Data */
+  --dn-color-primary: #2537b9;
+  --dn-color-primary-hover: #1e2d9b;
+  --dn-color-primary-subtle: rgb(37 55 185 / 10%);
+  --dn-color-accent-warm: #bd7945;
+  --dn-color-chart-teal: #398f91;
+  --dn-color-success: #21865b;
+  --dn-color-success-subtle: rgb(33 134 91 / 12%);
+  --dn-color-warning: #bd7945;
+  --dn-color-warning-subtle: rgb(189 121 69 / 14%);
+  --dn-color-danger: #c65353;
+  --dn-color-danger-subtle: rgb(198 83 83 / 12%);
+  --dn-color-info: #477f99;
+  --dn-color-info-subtle: rgb(71 127 153 / 12%);
+
+  /* Typography */
+  --dn-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Spacing & Layout */
+  --dn-page-padding: 18px;
+  --dn-card-gap: 12px;
+  --dn-card-padding: 16px;
+  --dn-header-height: 52px;
+  --dn-sidebar-width: 236px;
+  --dn-sidebar-collapsed-width: 68px;
+
+  /* Radii & Elevation */
+  --dn-radius-card: 13px;
+  --dn-radius-control: 7px;
+  --dn-radius-pill: 999px;
+  --dn-shadow-card: 0 2px 8px rgb(18 53 83 / 5%);
+  --dn-shadow-popover: 0 8px 24px rgb(18 53 83 / 10%);
+
+  /* Motion (DialNest_FRONTEND.md §9.4) */
+  --dn-motion-fast: 120ms;
+  --dn-motion-normal: 180ms;
+  --dn-motion-panel: 220ms;
+  --dn-motion-section: 300ms;
+}

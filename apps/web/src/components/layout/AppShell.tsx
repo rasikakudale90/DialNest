@@ -1,0 +1,62 @@
+"use client";
+
+import * as React from "react";
+import { LenisProvider } from "./LenisProvider";
+import { Sidebar } from "./Sidebar";
+import { Topbar } from "./Topbar";
+
+export interface AppShellProps {
+  title?: string;
+  permissions?: ReadonlySet<string>;
+  organizationName?: string;
+  userEmail?: string;
+  userName?: string;
+  unreadNotifications?: number;
+  onSwitchOrganization?: () => void;
+  onSignOut?: () => void;
+  children: React.ReactNode;
+}
+
+export function AppShell({
+  title,
+  permissions,
+  organizationName,
+  userEmail,
+  userName,
+  unreadNotifications,
+  onSwitchOrganization,
+  onSignOut,
+  children,
+}: AppShellProps) {
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  return (
+    <LenisProvider>
+      <div className="flex min-h-screen bg-[var(--dn-color-app-bg)] text-[var(--dn-color-text-primary)]">
+        <Sidebar
+          permissions={permissions}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((prev) => !prev)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar
+            title={title}
+            organizationName={organizationName}
+            userEmail={userEmail}
+            userName={userName}
+            unreadNotifications={unreadNotifications}
+            onOpenMobileMenu={() => setMobileOpen(true)}
+            onSwitchOrganization={onSwitchOrganization}
+            onSignOut={onSignOut}
+          />
+          <main className="flex-1 p-[var(--dn-page-padding)]">
+            <div className="mx-auto max-w-[1440px]">{children}</div>
+          </main>
+        </div>
+      </div>
+    </LenisProvider>
+  );
+}
