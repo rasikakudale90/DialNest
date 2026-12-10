@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { LenisProvider } from "./LenisProvider";
+import { MotionReveal } from "./MotionReveal";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
@@ -53,7 +54,7 @@ export function AppShell({
             onSignOut={onSignOut}
           />
           <main className="flex-1 p-[var(--dn-page-padding)]">
-            <div className="mx-auto max-w-[1440px]">{children}</div>
+            <MotionReveal className="mx-auto max-w-[1440px]">{children}</MotionReveal>
           </main>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 **Last Updated:** 2026-12-10  
 **Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
-**Current Milestone:** Backend Complete & Fully Verified — Ready for Frontend (`apps/web`) once Owner supplies UI/UX designs.
+**Current Milestone:** Backend & Web Frontend (`apps/web` Phases A–G) Complete & Verified — Ready for Android (`apps/android`) & Live Staging Smoke Tests.
 
 ---
 
@@ -22,6 +22,7 @@
 | **Backend Completeness Pass** | `418ce16` | Added `/auth/me`, `GET /invitations`, full CRM `GET`/`PATCH` + lead conversion + custom pipelines/stages + allowlisted sorting + CSV export/bulk contact import, `GET /calls` & `/calls/{id}?include_timeline=true`, `POST /recordings/{id}/retry`, outbox relay & beat schedule, auto-notifications, `POST /governance/retention-sweep`, sliding-window `429` rate limiter, `integration_connections` + HMAC-SHA256 signed/replay-checked webhooks, migration `20261209_0007`, and PostgreSQL RLS CI test. | Verified |
 | **PostgreSQL RLS NULLIF Hardening** | `2316b87` | Added forward migration `20261209_0008` updating all 38 tenant RLS policies to `NULLIF(current_setting('app.current_organization_id', true), '')::uuid`. CI Run #9 (`48288291470`) passed all steps including live PostgreSQL 16 migrations, wheel builds, OpenAPI parity, and live PostgreSQL RLS probe. | Verified |
 | **Postman / Newman End-to-End Suite** | `c7d52e4` | Created `tests/postman/DialNest.postman_collection.json`, `tests/postman/DialNest.postman_environment.json`, and live runner `scripts/run_postman_tests.py`. Verified **63/63** HTTP requests and **84/84** assertions against a live `uvicorn` server with zero failures. | Verified |
+| **Web Frontend Phases A–G (`apps/web`)** | *(Current)* | Implemented Next.js 15 App Router + TypeScript + Tailwind v4 web application: `DESIGN_TOKEN.md` tokens, SaaSlu-inspired `AppShell` (`#477F99` sidebar, `#F5F5FA` canvas, `#FFFFFF` cards with `#8586AF` outlines), Lenis + GSAP with `prefers-reduced-motion`, Auth/Workspace Switcher/RBAC, Dashboard, CRM (Leads/Contacts/Accounts/Pipeline/Timeline/Tasks), Calls/Recordings/AI Intelligence/Approvals, Team/Analytics/Notifications/Settings/Governance, and isolated Platform Super Admin console. | Verified (`typecheck`, `lint`, `vitest`, `next build`) |
 
 ---
 
@@ -36,6 +37,6 @@
 
 ## Next Session Starting Point
 
-1. **Await Product Owner UI/UX Designs** (per `ADR-004`).
-2. **Phase 4 — Web Frontend (`apps/web`):** Scaffold Next.js App Router + TypeScript + Tailwind workspace consuming `packages/contracts/openapi.json` and `/api/v1/*` endpoints.
-3. **Phase 8 — Android & Pilot Integrations:** Android app (`apps/android`) and any approved P1/P2 features once Web core is underway.
+1. **Live Browser E2E & Visual QA:** Run `uvicorn` + `apps/web` together for Playwright E2E and high-resolution Dribbble visual comparison once Dribbble reference is accessible without CAPTCHA.
+2. **Android App (`apps/android`):** Begin native Android employee app once target device/OEM matrix is confirmed.
+3. **Live Staging Smoke Tests:** Execute external credential smoke tests listed in `technical-debth.md`.

@@ -7,7 +7,8 @@
 
 ## 1. Current Project State
 - **Backend (`services/api`, `services/worker`, `database/`):** Complete, built, and verified for all P0 SRS requirements.
-- **Frontend (`apps/web`) & Android (`apps/android`):** Intentionally deferred per `ADR-004` until `Rasika Babe` supplies UI/UX designs in the next session.
+- **Web Frontend (`apps/web`):** Phases A–G implemented in Next.js 15 App Router + TypeScript + Tailwind CSS v4 using `docs/DESIGN_TOKEN.md` & `docs/DialNest_FRONTEND.md`, verified via `typecheck`, `lint`, `vitest`, and `next build`.
+- **Android (`apps/android`):** Intentionally deferred until target device/OEM matrix confirmation.
 - **Competitor Reference:** Read-only CallOS crawl artifacts live under `docs/competitor-research/callos/`. Provisional docs in `docs/design/` are marked **ON HOLD** until owner designs arrive.
 
 ---

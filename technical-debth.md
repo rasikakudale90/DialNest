@@ -9,7 +9,7 @@
 
 | Item | SRS / ADR Ref | Current State | Unblock / Next Action |
 |---|---|---|---|
-| **Web Frontend (`apps/web`)** | `ADR-004`, `WEB-001..012` | Deferred | Product owner will supply UI/UX designs in the next session to start Next.js App Router implementation. |
+| **Web Frontend (`apps/web`)** | `ADR-004`, `WEB-001..012` | Implemented (Phases A–G) | `typecheck`, `lint`, `vitest`, and `next build` passing; live Playwright E2E against `uvicorn` and high-res Dribbble visual diff remain for staging/browser QA. |
 | **Android App (`apps/android`)** | `ADR-004`, `AND-001..012` | Deferred | Starts after Web frontend alignment and target Android device/OEM matrix confirmation. |
 | **Live Cloud Telephony Connector** | `FR-CTI-001`, `FR-INT-001` | Blocked (Vendor TBD) | Generic signed HMAC webhook receiver (`POST /api/v1/integrations/telephony/{provider}/webhook`) and `integration_connections` enable/disable controls are built; specific vendor API connector (Exotel/Knowlarity/Ozonetel/Twilio) awaits vendor selection. |
 | **Push Notification Delivery** | `PUSH_PROVIDER=disabled` | Stubbed behind interface | Email (Brevo + Console) and SSE real-time streams are implemented; mobile/web push awaits Firebase/FCM or equivalent ₹0 provider approval. |
