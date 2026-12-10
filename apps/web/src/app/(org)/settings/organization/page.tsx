@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, Select } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { DataTable, DataTableColumn } from "@/components/data-display/DataTable";
 import { ErrorPanel, PermissionDenied } from "@/components/feedback/StatePanels";
@@ -28,6 +28,13 @@ interface IntegrationItem {
   is_enabled: boolean;
 }
 
+interface DeletionRequestItem {
+  id: string;
+  recording_id?: string | null;
+  status: string;
+  requested_at?: string;
+}
+
 export default function OrganizationSettingsPage() {
   const { hasPermission } = useAuth();
   const { pushToast } = useToast();
@@ -36,17 +43,25 @@ export default function OrganizationSettingsPage() {
   const canAudit = hasPermission("governance:audit_read");
   const canRetention = hasPermission("governance:retention_manage");
   const canIntegrations = hasPermission("integration:manage");
+  const canAiPolicy = hasPermission("ai:policy_manage");
 
-  const [tab, setTab] = React.useState<"general" | "integrations" | "governance">("general");
+  const [tab, setTab] = React.useState<"general" | "ai-policy" | "integrations" | "governance">("general");
   const [org, setOrg] = React.useState<OrganizationDetail | null>(null);
   const [timezone, setTimezone] = React.useState("Asia/Kolkata");
   const [locale, setLocale] = React.useState("en-IN");
   const [savingOrg, setSavingOrg] = React.useState(false);
 
+  const [actionClass, setActionClass] = React.useState("crm_update");
+  const [autonomyMode, setAutonomyMode] = React.useState("review_required");
+  const [confidenceThreshold, setConfidenceThreshold] = React.useState("0.75");
+  const [savingPolicy, setSavingPolicy] = React.useState(false);
+
   const [integrations, setIntegrations] = React.useState<IntegrationItem[]>([]);
   const [auditEvents, setAuditEvents] = React.useState<AuditEvent[]>([]);
+  const [deletionRequests, setDeletionRequests] = React.useState<DeletionRequestItem[]>([]);
   const [recordingDays, setRecordingDays] = React.useState("90");
   const [transcriptDays, setTranscriptDays] = React.useState("180");
+  const [sweeping, setSweeping] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
@@ -69,13 +84,17 @@ export default function OrganizationSettingsPage() {
         setAuditEvents(aud.items ?? []);
       }
       if (canRetention) {
-        const pol = await apiFetch<{ recording_retention_days: number; transcript_retention_days: number }>(
-          "/api/v1/governance/retention-policy",
-        ).catch(() => null);
+        const [pol, dels] = await Promise.all([
+          apiFetch<{ recording_retention_days: number; transcript_retention_days: number }>(
+            "/api/v1/governance/retention-policy",
+          ).catch(() => null),
+          apiFetch<DeletionRequestItem[]>("/api/v1/governance/deletion-requests").catch(() => []),
+        ]);
         if (pol) {
           setRecordingDays(String(pol.recording_retention_days));
           setTranscriptDays(String(pol.transcript_retention_days));
         }
+        setDeletionRequests(dels);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load settings.");
@@ -126,6 +145,47 @@ export default function OrganizationSettingsPage() {
     }
   };
 
+  const handleSaveAiPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPolicy(true);
+    try {
+      await apiFetch("/api/v1/ai/autonomy-policies", {
+        method: "PUT",
+        body: {
+          action_class: actionClass,
+          autonomy_mode: autonomyMode,
+          confidence_threshold: Number(confidenceThreshold),
+        },
+      });
+      pushToast({ tone: "success", title: "AI autonomy policy updated" });
+    } catch (err) {
+      pushToast({
+        tone: "error",
+        title: "Policy update failed",
+        description: err instanceof Error ? err.message : "Could not update AI policy.",
+      });
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
+
+  const handleRetentionSweep = async () => {
+    setSweeping(true);
+    try {
+      await apiFetch("/api/v1/governance/retention-sweep", { method: "POST" });
+      pushToast({ tone: "success", title: "Retention sweep executed" });
+      void load();
+    } catch (err) {
+      pushToast({
+        tone: "error",
+        title: "Sweep failed",
+        description: err instanceof Error ? err.message : "Could not run retention sweep.",
+      });
+    } finally {
+      setSweeping(false);
+    }
+  };
+
   if (!canOrgRead) return <PermissionDenied />;
 
   const auditCols: DataTableColumn<AuditEvent>[] = [
@@ -148,6 +208,7 @@ export default function OrganizationSettingsPage() {
         onChange={(id) => setTab(id as typeof tab)}
         items={[
           { id: "general", label: "General" },
+          ...(canAiPolicy ? [{ id: "ai-policy", label: "AI Policy" }] : []),
           ...(canIntegrations ? [{ id: "integrations", label: "Integrations" }] : []),
           ...(canAudit || canRetention ? [{ id: "governance", label: "Governance & Audit" }] : []),
         ]}
@@ -174,6 +235,44 @@ export default function OrganizationSettingsPage() {
                 Save organization
               </Button>
             )}
+          </form>
+        </Card>
+      )}
+
+      {tab === "ai-policy" && canAiPolicy && (
+        <Card className="max-w-xl">
+          <CardHeader>
+            <div>
+              <CardTitle>AI Autonomy Policy</CardTitle>
+              <CardDescription>
+                Control human review gates and confidence thresholds per AI action class.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <form onSubmit={handleSaveAiPolicy} className="space-y-3">
+            <Select label="Action Class" value={actionClass} onChange={(e) => setActionClass(e.target.value)}>
+              <option value="read_only_analysis">Read-only Analysis</option>
+              <option value="internal_draft">Internal Draft</option>
+              <option value="crm_update">CRM Update</option>
+              <option value="external_message">External Message</option>
+            </Select>
+            <Select label="Autonomy Mode" value={autonomyMode} onChange={(e) => setAutonomyMode(e.target.value)}>
+              <option value="review_required">Review Required (Human Approval)</option>
+              <option value="auto_if_confident">Auto if Confident</option>
+              <option value="disabled">Disabled</option>
+            </Select>
+            <Input
+              label="Confidence Threshold (0.0 – 1.0)"
+              type="number"
+              min="0"
+              max="1"
+              step="0.05"
+              value={confidenceThreshold}
+              onChange={(e) => setConfidenceThreshold(e.target.value)}
+            />
+            <Button type="submit" size="sm" loading={savingPolicy}>
+              Save AI policy
+            </Button>
           </form>
         </Card>
       )}
@@ -212,7 +311,12 @@ export default function OrganizationSettingsPage() {
           {canRetention && (
             <Card className="max-w-xl">
               <CardHeader>
-                <CardTitle>Retention Policy</CardTitle>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <CardTitle>Retention Policy</CardTitle>
+                  <Button size="sm" variant="secondary" loading={sweeping} onClick={() => void handleRetentionSweep()}>
+                    Run retention sweep
+                  </Button>
+                </div>
               </CardHeader>
               <form onSubmit={handleSaveRetention} className="grid gap-3 sm:grid-cols-2">
                 <Input label="Recording Retention (days)" type="number" min="1" value={recordingDays} onChange={(e) => setRecordingDays(e.target.value)} />
@@ -221,6 +325,21 @@ export default function OrganizationSettingsPage() {
                   <Button type="submit" size="sm">Update retention policy</Button>
                 </div>
               </form>
+              {deletionRequests.length > 0 && (
+                <div className="mt-4 border-t border-[var(--dn-color-divider)] pt-3">
+                  <p className="mb-1.5 text-[12px] font-semibold text-[var(--dn-color-text-strong)]">
+                    Deletion Requests ({deletionRequests.length})
+                  </p>
+                  <ul className="space-y-1 text-[12px]">
+                    {deletionRequests.map((d) => (
+                      <li key={d.id} className="flex items-center justify-between">
+                        <span className="dn-tabular">{d.id.slice(0, 8)}…</span>
+                        <Badge tone="neutral">{d.status}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </Card>
           )}
           {canAudit && (

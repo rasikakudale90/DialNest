@@ -80,7 +80,7 @@ export default function LeadsPage() {
           full_name: fullName.trim(),
           phone: phone.trim() || undefined,
           email: email.trim() || undefined,
-          title: title.trim() || undefined,
+          title: title.trim() || fullName.trim(),
         },
       });
       pushToast({ tone: "success", title: "Lead created", description: fullName.trim() });

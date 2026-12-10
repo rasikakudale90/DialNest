@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Bell, Check } from "lucide-react";
+import { Bell, Check, Radio } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
+import { useEventStream } from "@/hooks/useEventStream";
 import { formatDateTime } from "@/lib/formatting/formatters";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -51,6 +52,10 @@ export default function NotificationsPage() {
     void load();
   }, [load]);
 
+  const { connected: sseConnected } = useEventStream(true, () => {
+    void load();
+  });
+
   const markRead = async (id: string) => {
     try {
       await apiFetch(`/api/v1/notifications/${id}/read`, { method: "POST" });
@@ -94,6 +99,11 @@ export default function NotificationsPage() {
       <PageHeader
         title="Notifications"
         description="Operational alerts, AI review prompts, and delivery preferences."
+        actions={
+          <Badge tone={sseConnected ? "success" : "neutral"} icon={<Radio className="h-3 w-3" />}>
+            {sseConnected ? "Live SSE connected" : "SSE standby"}
+          </Badge>
+        }
       />
 
       {error && <ErrorPanel message={error} onRetry={() => void load()} />}

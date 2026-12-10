@@ -87,7 +87,7 @@ export default function DealsPipelinePage() {
     try {
       await apiFetch(`/api/v1/crm/opportunities/${deal.id}/stage`, {
         method: "POST",
-        body: { stage_id: nextStageId, version: deal.version },
+        body: { to_stage_id: nextStageId, version: deal.version },
       });
       pushToast({ tone: "success", title: "Stage updated" });
       void load();

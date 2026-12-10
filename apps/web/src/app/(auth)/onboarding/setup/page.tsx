@@ -35,12 +35,20 @@ export default function OnboardingSetupPage() {
     setError(null);
     setSubmitting(true);
     try {
+      const computedSlug =
+        slug.trim().toLowerCase() ||
+        name
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") ||
+        `org-${Date.now().toString(36)}`;
       const org = await apiFetch<OrganizationDetail>("/api/v1/organizations", {
         method: "POST",
         skipOrgHeader: true,
         body: {
           name: name.trim(),
-          slug: slug.trim() || undefined,
+          slug: computedSlug,
           timezone,
           locale,
         },
