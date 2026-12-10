@@ -64,15 +64,45 @@ body {
 }
 
 .dn-card-interactive {
+  position: relative;
   transition:
     border-color var(--dn-motion-normal) ease,
     box-shadow var(--dn-motion-normal) ease,
-    transform var(--dn-motion-fast) ease;
+    transform var(--dn-motion-fast) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dn-card-interactive:hover {
   border-color: var(--dn-color-border-card-hover);
-  box-shadow: var(--dn-shadow-popover);
+  box-shadow: 0 8px 22px rgb(18 53 83 / 9%);
+  transform: translateY(-2px);
+}
+
+.dn-card-interactive:active {
+  transform: translateY(0);
+}
+
+.dn-btn-teal {
+  background: linear-gradient(
+    180deg,
+    var(--dn-color-sidebar-top) 0%,
+    var(--dn-color-sidebar) 55%,
+    var(--dn-color-sidebar-bottom) 100%
+  );
+  color: #ffffff;
+  transition:
+    filter var(--dn-motion-fast) ease,
+    transform var(--dn-motion-fast) ease,
+    box-shadow var(--dn-motion-normal) ease;
+}
+
+.dn-btn-teal:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgb(63 110 139 / 28%);
+}
+
+.dn-btn-teal:active {
+  transform: translateY(0);
 }
 
 .dn-chart-area {
@@ -97,12 +127,13 @@ body {
 .dn-shimmer {
   background: linear-gradient(
     90deg,
-    rgb(190 190 217 / 24%) 25%,
-    rgb(255 255 255 / 80%) 50%,
-    rgb(190 190 217 / 24%) 75%
+    rgb(190 190 217 / 28%) 20%,
+    rgb(71 127 153 / 14%) 45%,
+    rgb(255 255 255 / 88%) 60%,
+    rgb(190 190 217 / 28%) 85%
   );
-  background-size: 200% 100%;
-  animation: dn-shimmer-sweep 1.5s ease-in-out infinite;
+  background-size: 220% 100%;
+  animation: dn-shimmer-sweep 1.45s ease-in-out infinite;
 }
 
 :focus-visible {

@@ -30,6 +30,7 @@ import {
   SemiCircularGauge,
 } from "@/components/data-display/DashboardCharts";
 import { SvgPerformanceChart } from "@/components/data-display/SvgPerformanceChart";
+import { StaggerGrid } from "@/components/motion/StaggerGrid";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -171,7 +172,7 @@ export default function DashboardPage() {
 
       {/* TOP SECTION: 8 cols (2x2 KPI Spark Cards) + 4 cols (Sales Report Gauge) */}
       <div className="grid gap-3 lg:grid-cols-12">
-        <div className="grid gap-3 sm:grid-cols-2 lg:col-span-8">
+        <StaggerGrid className="grid gap-3 sm:grid-cols-2 lg:col-span-8">
           <KpiSparkCard
             label="Total Leads"
             value={leadsTotal !== null ? leadsTotal.toLocaleString("en-IN") : "—"}
@@ -238,7 +239,7 @@ export default function DashboardPage() {
               summary && summary.calls_and_recordings.recordings_failed > 0 ? "copper" : "success"
             }
           />
-        </div>
+        </StaggerGrid>
 
         {/* Right 4 cols: Sales Report Semi-Circular Gauge */}
         <Card className="flex flex-col justify-between lg:col-span-4">
