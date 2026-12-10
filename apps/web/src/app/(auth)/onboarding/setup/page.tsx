@@ -1,0 +1,111 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Building2 } from "lucide-react";
+import { apiFetch } from "@/lib/api/client";
+import { OrganizationDetail } from "@/lib/api/types";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { Button } from "@/components/ui/Button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Input, Select } from "@/components/ui/Input";
+import { ErrorPanel } from "@/components/feedback/StatePanels";
+import { useToast } from "@/components/feedback/Toast";
+
+export default function OnboardingSetupPage() {
+  const router = useRouter();
+  const { user, loading, switchOrganization } = useAuth();
+  const { pushToast } = useToast();
+
+  const [name, setName] = React.useState("");
+  const [slug, setSlug] = React.useState("");
+  const [timezone, setTimezone] = React.useState("Asia/Kolkata");
+  const [locale, setLocale] = React.useState("en-IN");
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/auth/sign-in?next=/onboarding/setup");
+    }
+  }, [loading, user, router]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const org = await apiFetch<OrganizationDetail>("/api/v1/organizations", {
+        method: "POST",
+        skipOrgHeader: true,
+        body: {
+          name: name.trim(),
+          slug: slug.trim() || undefined,
+          timezone,
+          locale,
+        },
+      });
+      await switchOrganization(org.id);
+      pushToast({ tone: "success", title: "Workspace ready", description: org.name });
+      router.replace("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not initialize organization.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[var(--dn-color-app-bg)] p-4">
+      <Card className="w-full max-w-lg">
+        <CardHeader>
+          <div>
+            <CardTitle>Set up your DialNest organization</CardTitle>
+            <CardDescription>
+              Create your tenant workspace to start managing leads, pipelines, and call intelligence.
+            </CardDescription>
+          </div>
+          <Building2 className="h-5 w-5 text-[var(--dn-color-sidebar)]" aria-hidden="true" />
+        </CardHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {error && <ErrorPanel message={error} />}
+          <Input
+            label="Business / Organization Name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Kudale Motors Pvt Ltd"
+          />
+          <Input
+            label="Workspace Slug (optional)"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+            placeholder="kudale-motors"
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Timezone"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+            >
+              <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+              <option value="UTC">UTC</option>
+            </Select>
+            <Select
+              label="Locale"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value)}
+            >
+              <option value="en-IN">English (India)</option>
+              <option value="en-US">English (US)</option>
+            </Select>
+          </div>
+          <Button type="submit" loading={submitting} className="w-full">
+            Create organization &amp; continue
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
