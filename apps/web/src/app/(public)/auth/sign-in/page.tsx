@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/Button";
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
-import { LazyFloatingOrb } from "@/components/motion/LazyFloatingOrb";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useToast } from "@/components/feedback/Toast";
 
@@ -161,8 +160,6 @@ function SignInForm() {
                 India-first INR &amp; +91 normalization
               </li>
             </ul>
-
-            <LazyFloatingOrb className="h-[140px]" />
           </div>
 
           <div className="dn-sidebar-promo mt-6 rounded-[12px] p-3.5 text-white shadow-xs">

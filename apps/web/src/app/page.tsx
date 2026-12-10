@@ -13,7 +13,6 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { InteractiveCard } from "@/components/motion/InteractiveCard";
 import { StaggerGrid } from "@/components/motion/StaggerGrid";
-import { LazyFloatingOrb } from "@/components/motion/LazyFloatingOrb";
 
 export default function HomePage() {
   return (
@@ -97,8 +96,7 @@ export default function HomePage() {
             </div>
 
             <Card className="space-y-3 lg:col-span-5">
-              <LazyFloatingOrb className="h-[190px]" />
-              <div className="flex items-center justify-between border-t border-[var(--dn-color-divider)] pt-3">
+              <div className="flex items-center justify-between">
                 <span className="text-[12px] font-semibold text-[var(--dn-color-text-strong)]">
                   Built for Indian B2B Sales Teams
                 </span>
