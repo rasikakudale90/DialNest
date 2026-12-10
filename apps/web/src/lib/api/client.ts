@@ -110,10 +110,16 @@ export async function apiFetch<T>(
     }
 
     const err = envelope?.error;
+    const fieldDetails =
+      err?.field_errors && err.field_errors.length > 0
+        ? err.field_errors
+            .map((fe) => `${fe.field.replace(/^body\./, "")}: ${fe.message}`)
+            .join(" · ")
+        : "";
     throw new ApiError(
       response.status,
       err?.code ?? `HTTP_${response.status}`,
-      err?.message ?? `Request failed with status ${response.status}`,
+      fieldDetails || err?.message || `Request failed with status ${response.status}`,
       err?.request_id,
       err?.field_errors ?? [],
     );

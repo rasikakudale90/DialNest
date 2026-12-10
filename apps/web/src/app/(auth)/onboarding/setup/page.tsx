@@ -35,14 +35,11 @@ export default function OnboardingSetupPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const computedSlug =
-        slug.trim().toLowerCase() ||
-        name
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") ||
-        `org-${Date.now().toString(36)}`;
+      const rawSlug = (slug.trim() || name.trim())
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const computedSlug = rawSlug.length >= 2 ? rawSlug : `org-${rawSlug || Date.now().toString(36)}`;
       const org = await apiFetch<OrganizationDetail>("/api/v1/organizations", {
         method: "POST",
         skipOrgHeader: true,
@@ -77,7 +74,7 @@ export default function OnboardingSetupPage() {
         </CardHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {error && <ErrorPanel message={error} />}
+          {error && <ErrorPanel title="Could not create organization" message={error} />}
           <Input
             label="Business / Organization Name"
             required

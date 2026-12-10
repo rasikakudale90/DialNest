@@ -51,14 +51,11 @@ export default function WorkspacesPage() {
     setCreateError(null);
     setCreating(true);
     try {
-      const computedSlug =
-        slug.trim().toLowerCase() ||
-        name
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") ||
-        `org-${Date.now().toString(36)}`;
+      const rawSlug = (slug.trim() || name.trim())
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const computedSlug = rawSlug.length >= 2 ? rawSlug : `org-${rawSlug || Date.now().toString(36)}`;
       const created = await apiFetch<OrganizationDetail>("/api/v1/organizations", {
         method: "POST",
         skipOrgHeader: true,
@@ -193,7 +190,7 @@ export default function WorkspacesPage() {
         description="India-first defaults (en-IN, Asia/Kolkata) can be updated later in settings."
       >
         <form onSubmit={handleCreate} className="space-y-3.5">
-          {createError && <ErrorPanel message={createError} />}
+          {createError && <ErrorPanel title="Could not create organization" message={createError} />}
           <Input
             label="Organization name"
             required
