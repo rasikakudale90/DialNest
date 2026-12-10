@@ -35,6 +35,19 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.dn-sidebar-surface {
+  background: linear-gradient(
+    180deg,
+    var(--dn-color-sidebar-top) 0%,
+    var(--dn-color-sidebar) 48%,
+    var(--dn-color-sidebar-bottom) 100%
+  );
+}
+
+.dn-sidebar-promo {
+  background: linear-gradient(135deg, #f0a830 0%, #bd7945 100%);
+}
+
 .dn-card {
   background-color: var(--dn-color-card);
   border: 1px solid var(--dn-color-border-card);

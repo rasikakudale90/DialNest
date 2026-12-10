@@ -1,5 +1,5 @@
 :root {
-  /* Reference published palette (SaaSlu Dribbble source of truth) */
+  /* Reference published palette (SaaSlu dashboard.png source of truth) */
   --dn-palette-canvas: #f5f5fa;
   --dn-palette-muted-lavender: #8586af;
   --dn-palette-cool-grey: #b5c0c8;
@@ -12,22 +12,25 @@
 
   /* Surfaces */
   --dn-color-app-bg: #f5f5fa;
+  --dn-color-outer-surround: #bebed9;
   --dn-color-card: #ffffff;
   --dn-color-card-subtle: #f5f5fa;
   --dn-color-sidebar: #477f99;
-  --dn-color-sidebar-hover: rgb(255 255 255 / 12%);
+  --dn-color-sidebar-top: #3f6e8b;
+  --dn-color-sidebar-bottom: #386985;
+  --dn-color-sidebar-hover: rgb(255 255 255 / 13%);
   --dn-color-sidebar-active: #ffffff;
   --dn-color-outline: #8586af;
-  --dn-color-border-card: rgb(133 134 175 / 28%);
-  --dn-color-border-card-hover: rgb(133 134 175 / 55%);
-  --dn-color-divider: rgb(181 192 200 / 55%);
+  --dn-color-border-card: rgb(133 134 175 / 26%);
+  --dn-color-border-card-hover: rgb(133 134 175 / 52%);
+  --dn-color-divider: rgb(181 192 200 / 48%);
 
   /* Text */
   --dn-color-text-primary: #30414c;
   --dn-color-text-strong: #123553;
   --dn-color-text-secondary: #70739b;
   --dn-color-text-on-sidebar: #ffffff;
-  --dn-color-text-on-sidebar-muted: rgb(255 255 255 / 78%);
+  --dn-color-text-on-sidebar-muted: rgb(255 255 255 / 72%);
   --dn-color-text-disabled: #8586af;
 
   /* Actions & Data */
@@ -53,17 +56,17 @@
   --dn-card-gap: 12px;
   --dn-card-padding: 16px;
   --dn-header-height: 52px;
-  --dn-sidebar-width: 236px;
+  --dn-sidebar-width: 224px;
   --dn-sidebar-collapsed-width: 68px;
 
   /* Radii & Elevation */
   --dn-radius-card: 13px;
   --dn-radius-control: 7px;
   --dn-radius-pill: 999px;
-  --dn-shadow-card: 0 2px 8px rgb(18 53 83 / 5%);
+  --dn-shadow-card: 0 2px 8px rgb(18 53 83 / 4%);
   --dn-shadow-popover: 0 8px 24px rgb(18 53 83 / 10%);
 
-  /* Motion (DialNest_FRONTEND.md §9.4) */
+  /* Motion */
   --dn-motion-fast: 120ms;
   --dn-motion-normal: 180ms;
   --dn-motion-panel: 220ms;

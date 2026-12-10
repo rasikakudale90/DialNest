@@ -23,7 +23,7 @@ test.describe("DialNest Web End-to-End Suite", () => {
 
     // 4. Dashboard loads with active organization & Device Connect Code pill
     await page.waitForURL("**/dashboard");
-    await expect(page.getByRole("heading", { name: "Workspace Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "CRM Dashboard" })).toBeVisible();
     await expect(page.getByText(`Kudale Motors ${uniqueSuffix}`).first()).toBeVisible();
     await expect(page.getByTitle(/android device connect code/i)).toBeVisible();
 

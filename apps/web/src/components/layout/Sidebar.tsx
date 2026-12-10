@@ -161,6 +161,7 @@ export interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  deviceConnectCode?: string | null;
 }
 
 export function Sidebar({
@@ -169,6 +170,7 @@ export function Sidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  deviceConnectCode,
 }: SidebarProps) {
   const pathname = usePathname();
 
@@ -178,17 +180,17 @@ export function Sidebar({
   };
 
   const navContent = (
-    <div className="flex h-full flex-col bg-[var(--dn-color-sidebar)] text-[var(--dn-color-text-on-sidebar)]">
+    <div className="dn-sidebar-surface flex h-full flex-col text-[var(--dn-color-text-on-sidebar)]">
       {/* Brand header */}
-      <div className="flex h-[var(--dn-header-height)] items-center justify-between border-b border-[rgb(255_255_255/16%)] px-3.5">
+      <div className="flex h-[var(--dn-header-height)] items-center justify-between px-3.5">
         <Link
           href="/dashboard"
           className="flex items-center gap-2.5 font-semibold tracking-tight text-white"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-white text-[13px] font-bold text-[var(--dn-color-text-strong)]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgb(255_255_255/18%)] text-[12px] font-bold text-[#F5C563]">
             DN
           </span>
-          {!collapsed && <span className="text-[15px]">DialNest</span>}
+          {!collapsed && <span className="text-[16px] font-semibold">DialNest</span>}
         </Link>
 
         <button
@@ -262,6 +264,24 @@ export function Sidebar({
           })}
         </div>
       </nav>
+
+      {/* Bottom warm copper/amber companion card matching dashboard.png */}
+      {!collapsed && deviceConnectCode && (
+        <div className="p-2.5">
+          <div className="dn-sidebar-promo rounded-[11px] p-3 text-white shadow-xs">
+            <p className="text-[11px] font-semibold opacity-95">Android Connect Code</p>
+            <p className="dn-tabular mt-0.5 text-[15px] font-bold tracking-wider">
+              {deviceConnectCode}
+            </p>
+            <Link
+              href="/settings/organization"
+              className="mt-2 inline-flex w-full items-center justify-center rounded-[6px] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--dn-color-text-strong)] hover:bg-white"
+            >
+              Pair Device →
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 
