@@ -91,6 +91,9 @@ def main() -> int:
     )
     web_env = os.environ.copy()
     web_env["NEXT_PUBLIC_API_BASE_URL"] = "http://localhost:8000"
+    web_env["LOCAL_DEV_AUTH"] = "true"
+    web_env["AUTH_JWT_SECRET"] = TEST_JWT_SECRET
+    web_env["AUTH_ISSUER_URL"] = TEST_ISSUER
     web_proc = subprocess.Popen(
         ["cmd", "/c", "npx", "next", "start", "--hostname", "127.0.0.1", "--port", "3000"],
         cwd=str(WEB_DIR),

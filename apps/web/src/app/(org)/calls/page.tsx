@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { PhoneCall, Plus, RefreshCw, Upload } from "lucide-react";
+import { History, PhoneCall, Plus, RefreshCw, Upload } from "lucide-react";
 import { API_BASE_URL, apiFetch } from "@/lib/api/client";
 import { CallRecord, RecordingItem } from "@/lib/api/calls-types";
 import { PaginatedResponse } from "@/lib/api/types";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge, BadgeTone } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, Select } from "@/components/ui/Input";
+import { ContactTimelineDrawer } from "@/components/calls/ContactTimelineDrawer";
 import { PermissionDenied } from "@/components/feedback/StatePanels";
 import { useToast } from "@/components/feedback/Toast";
 
@@ -45,6 +46,8 @@ export default function CallsPage() {
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const [drawerCall, setDrawerCall] = React.useState<CallRecord | null>(null);
 
   const [recordings, setRecordings] = React.useState<RecordingItem[]>([]);
   const [recLoading, setRecLoading] = React.useState(false);
@@ -229,7 +232,7 @@ export default function CallsPage() {
       header: "Number",
       render: (r) => (
         <Link
-          href={`/calls/${r.id}`}
+          href={`/calls/${r.id}/intelligence`}
           className="dn-tabular font-medium text-[var(--dn-color-text-strong)] hover:text-[var(--dn-color-primary)]"
         >
           {r.normalized_phone || r.phone_number}
@@ -248,6 +251,11 @@ export default function CallsPage() {
       render: (r) => formatDurationSeconds(r.duration_seconds),
     },
     {
+      key: "source",
+      header: "Source",
+      render: (r) => <span className="text-[12px] text-[var(--dn-color-text-secondary)]">{r.source}</span>,
+    },
+    {
       key: "recording",
       header: "Recording / AI",
       render: (r) =>
@@ -257,7 +265,7 @@ export default function CallsPage() {
           </Badge>
         ) : (
           <span className="text-[11.5px] text-[var(--dn-color-text-secondary)]">
-            No recording attached
+            No recording
           </span>
         ),
     },
@@ -265,6 +273,24 @@ export default function CallsPage() {
       key: "occurred",
       header: "Occurred At",
       render: (r) => <span className="dn-tabular">{formatDateTime(r.occurred_at)}</span>,
+    },
+    {
+      key: "timeline",
+      header: "Timeline",
+      align: "right",
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<History className="h-3.5 w-3.5" />}
+          onClick={(e) => {
+            e.stopPropagation();
+            setDrawerCall(r);
+          }}
+        >
+          Timeline
+        </Button>
+      ),
     },
   ];
 
@@ -307,10 +333,10 @@ export default function CallsPage() {
           </Button>
         ) : r.call_id ? (
           <Link
-            href={`/calls/${r.call_id}`}
+            href={`/calls/${r.call_id}/intelligence`}
             className="text-[12px] font-medium text-[var(--dn-color-primary)] hover:underline"
           >
-            Inspect
+            Inspect AI
           </Link>
         ) : null,
     },
@@ -320,7 +346,7 @@ export default function CallsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Calls & Recordings"
-        description="Call metadata, authorized recording uploads, and asynchronous AI processing status."
+        description="Call logs with Contact Timeline drawer, authorized recording uploads, and AI status."
         actions={
           <div className="flex flex-wrap gap-2">
             {canRecUpload && (
@@ -399,6 +425,14 @@ export default function CallsPage() {
         />
       )}
 
+      <ContactTimelineDrawer
+        open={Boolean(drawerCall)}
+        onClose={() => setDrawerCall(null)}
+        selectedCall={drawerCall}
+        allCalls={calls}
+        canPlayback={canRecRead}
+      />
+
       <Dialog open={logCallOpen} onClose={() => setLogCallOpen(false)} title="Log call metadata">
         <form onSubmit={handleLogCall} className="space-y-3">
           <Input
@@ -446,12 +480,12 @@ export default function CallsPage() {
             onChange={(e) => setUploadCallId(e.target.value)}
             placeholder="UUID of an existing call"
           />
-          <div className="flex flex-col gap-1">
+          <div className="rounded-[var(--dn-radius-control)] border border-dashed border-[var(--dn-color-outline)] bg-[var(--dn-palette-canvas)] p-4">
             <label
               htmlFor="audio-file-input"
-              className="text-[12px] font-medium text-[var(--dn-color-text-strong)]"
+              className="block text-[12px] font-medium text-[var(--dn-color-text-strong)]"
             >
-              Audio file (.wav, .mp3, .m4a, .ogg)
+              Audio file (.wav, .mp3, .m4a, .ogg — max 50 MB)
             </label>
             <input
               id="audio-file-input"
@@ -459,7 +493,7 @@ export default function CallsPage() {
               accept="audio/*"
               required
               onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              className="text-[12.5px] text-[var(--dn-color-text-primary)]"
+              className="mt-2 block w-full text-[12.5px] text-[var(--dn-color-text-primary)]"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">

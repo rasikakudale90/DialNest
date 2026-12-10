@@ -7,12 +7,13 @@ import {
   CheckSquare,
   GitBranch,
   IndianRupee,
+  Info,
   PhoneCall,
   RefreshCw,
   Target,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
-import { AnalyticsSummary, Lead, Task } from "@/lib/api/crm-types";
+import { AnalyticsSummary, Lead, Opportunity, Task } from "@/lib/api/crm-types";
 import { PaginatedResponse } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
@@ -23,17 +24,21 @@ import {
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MetricCard } from "@/components/data-display/MetricCard";
 import { DataTable, DataTableColumn } from "@/components/data-display/DataTable";
+import { SvgPerformanceChart } from "@/components/data-display/SvgPerformanceChart";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorPanel } from "@/components/feedback/StatePanels";
 import { Skeleton } from "@/components/feedback/Skeleton";
 
+type PeriodPreset = "7d" | "30d" | "all";
+
 export default function DashboardPage() {
   const { activeOrganization, activeContext, hasPermission } = useAuth();
   const canAnalytics = hasPermission("analytics:read");
   const canCrm = hasPermission("crm:read");
 
+  const [period, setPeriod] = React.useState<PeriodPreset>("30d");
   const [summary, setSummary] = React.useState<AnalyticsSummary | null>(null);
   const [summaryError, setSummaryError] = React.useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = React.useState(canAnalytics);
@@ -41,6 +46,9 @@ export default function DashboardPage() {
   const [leads, setLeads] = React.useState<Lead[]>([]);
   const [leadsError, setLeadsError] = React.useState<string | null>(null);
   const [leadsLoading, setLeadsLoading] = React.useState(canCrm);
+
+  const [deals, setDeals] = React.useState<Opportunity[]>([]);
+  const [dealsLoading, setDealsLoading] = React.useState(canCrm);
 
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [tasksError, setTasksError] = React.useState<string | null>(null);
@@ -50,7 +58,14 @@ export default function DashboardPage() {
     if (canAnalytics) {
       setSummaryLoading(true);
       setSummaryError(null);
-      apiFetch<AnalyticsSummary>("/api/v1/analytics/summary")
+      const params = new URLSearchParams();
+      if (period !== "all") {
+        const days = period === "7d" ? 7 : 30;
+        const fromDt = new Date(Date.now() - days * 86_400_000).toISOString();
+        params.set("from_dt", fromDt);
+      }
+      const qs = params.toString();
+      apiFetch<AnalyticsSummary>(`/api/v1/analytics/summary${qs ? `?${qs}` : ""}`)
         .then(setSummary)
         .catch((err) => setSummaryError(err instanceof Error ? err.message : "Analytics unavailable"))
         .finally(() => setSummaryLoading(false));
@@ -59,19 +74,25 @@ export default function DashboardPage() {
     if (canCrm) {
       setLeadsLoading(true);
       setLeadsError(null);
-      apiFetch<PaginatedResponse<Lead>>("/api/v1/crm/leads?limit=6&offset=0")
+      apiFetch<PaginatedResponse<Lead>>("/api/v1/crm/leads?limit=5&offset=0")
         .then((res) => setLeads(res.items))
         .catch((err) => setLeadsError(err instanceof Error ? err.message : "Failed to load leads"))
         .finally(() => setLeadsLoading(false));
 
+      setDealsLoading(true);
+      apiFetch<PaginatedResponse<Opportunity>>("/api/v1/crm/opportunities?limit=5&offset=0")
+        .then((res) => setDeals(res.items))
+        .catch(() => setDeals([]))
+        .finally(() => setDealsLoading(false));
+
       setTasksLoading(true);
       setTasksError(null);
-      apiFetch<PaginatedResponse<Task>>("/api/v1/crm/tasks?limit=6&offset=0")
+      apiFetch<PaginatedResponse<Task>>("/api/v1/crm/tasks?limit=5&offset=0")
         .then((res) => setTasks(res.items))
         .catch((err) => setTasksError(err instanceof Error ? err.message : "Failed to load tasks"))
         .finally(() => setTasksLoading(false));
     }
-  }, [canAnalytics, canCrm]);
+  }, [canAnalytics, canCrm, period]);
 
   React.useEffect(() => {
     void loadDashboard();
@@ -90,10 +111,24 @@ export default function DashboardPage() {
     return Object.entries(summary.pipeline.by_stage);
   }, [summary]);
 
-  const maxStageAmount = React.useMemo(() => {
-    if (stageEntries.length === 0) return 1;
-    return Math.max(1, ...stageEntries.map(([, v]) => v.amount_minor || v.count || 1));
-  }, [stageEntries]);
+  const chartPoints = React.useMemo(() => {
+    if (stageEntries.length > 0) {
+      return stageEntries.map(([name, bucket]) => ({
+        label: name,
+        primary: Math.round((bucket.amount_minor || 0) / 100),
+        secondary: bucket.count,
+      }));
+    }
+    if (summary) {
+      return [
+        { label: "Total Calls", primary: summary.calls_and_recordings.total_calls },
+        { label: "Connected", primary: summary.calls_and_recordings.connected_calls },
+        { label: "Recordings", primary: summary.calls_and_recordings.recordings_total },
+        { label: "AI Done", primary: summary.calls_and_recordings.recordings_completed },
+      ];
+    }
+    return [];
+  }, [stageEntries, summary]);
 
   const leadColumns: DataTableColumn<Lead>[] = [
     {
@@ -101,7 +136,7 @@ export default function DashboardPage() {
       header: "Lead",
       render: (r) => (
         <Link
-          href={`/crm/records/lead/${r.id}`}
+          href={`/crm/leads/${r.id}`}
           className="font-medium text-[var(--dn-color-text-strong)] hover:text-[var(--dn-color-primary)]"
         >
           {r.full_name}
@@ -134,14 +169,26 @@ export default function DashboardPage() {
             : "Real-time summary across your authorized scope."
         }
         actions={
-          <Button
-            size="sm"
-            variant="secondary"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void loadDashboard()}
-          >
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Dashboard date range"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodPreset)}
+              className="h-8 rounded-[var(--dn-radius-control)] border border-[var(--dn-color-border-card)] bg-[var(--dn-color-card)] px-2.5 text-[12px] font-medium text-[var(--dn-color-text-strong)]"
+            >
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="all">All time</option>
+            </select>
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void loadDashboard()}
+            >
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -164,13 +211,11 @@ export default function DashboardPage() {
           loading={summaryLoading}
         />
         <MetricCard
-          label="Calls Recorded"
+          label="Calls & Connected"
           value={summary ? summary.calls_and_recordings.total_calls : null}
           unavailableLabel={canAnalytics ? "Unavailable" : "Restricted"}
           context={
-            summary
-              ? `${summary.calls_and_recordings.connected_calls} connected`
-              : undefined
+            summary ? `${summary.calls_and_recordings.connected_calls} connected` : undefined
           }
           badgeText={
             summary
@@ -217,16 +262,17 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* Main 2-Column Workspace Grid */}
+      {/* Main 8+4 Grid */}
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-8">
-          {/* Pipeline Stage Distribution */}
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Pipeline by Stage</CardTitle>
+                <CardTitle>
+                  {stageEntries.length > 0 ? "Pipeline Value & Stage Distribution" : "Call & Recording Activity"}
+                </CardTitle>
                 <CardDescription>
-                  Live stage breakdown across your authorized scope
+                  Live authorized metrics
                   {summary ? ` · Updated ${formatDateTime(summary.freshness_utc)}` : ""}
                 </CardDescription>
               </div>
@@ -240,71 +286,85 @@ export default function DashboardPage() {
             </CardHeader>
 
             {summaryLoading ? (
-              <div className="space-y-2.5">
-                <Skeleton className="h-5 w-full" />
-                <Skeleton className="h-5 w-5/6" />
-                <Skeleton className="h-5 w-4/6" />
-              </div>
-            ) : stageEntries.length === 0 ? (
-              <EmptyState
-                title="No pipeline deals yet"
-                description="Create an opportunity or convert a lead to see stage distribution."
-              />
+              <Skeleton className="h-[176px] w-full" />
             ) : (
-              <div className="space-y-2.5">
-                {stageEntries.map(([stageName, stats]) => {
-                  const metric = stats.amount_minor || stats.count;
-                  const pct = Math.max(6, Math.round((metric / maxStageAmount) * 100));
-                  return (
-                    <div key={stageName} className="space-y-1">
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="font-medium text-[var(--dn-color-text-strong)]">
-                          {stageName}
-                        </span>
-                        <span className="dn-tabular text-[var(--dn-color-text-secondary)]">
-                          {stats.count} deals · {formatInrMinor(stats.amount_minor)}
-                        </span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--dn-palette-canvas)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--dn-color-primary)]"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <SvgPerformanceChart
+                points={chartPoints}
+                primaryLabel={stageEntries.length > 0 ? "Stage Value (INR)" : "Volume"}
+                secondaryLabel={stageEntries.length > 0 ? "Deal Count" : undefined}
+              />
             )}
           </Card>
 
-          {/* Recent Leads */}
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--dn-color-text-strong)]">
-                <Target className="h-4 w-4 text-[var(--dn-color-sidebar)]" />
-                Recent Leads
-              </h2>
-              <Link
-                href="/crm/leads"
-                className="text-[12px] font-medium text-[var(--dn-color-primary)] hover:underline"
-              >
-                View all leads
-              </Link>
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Hot Opportunities */}
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Active Opportunities</CardTitle>
+                  <CardDescription>Top pipeline deals</CardDescription>
+                </div>
+                <Link
+                  href="/crm/deals"
+                  className="text-[12px] font-medium text-[var(--dn-color-primary)] hover:underline"
+                >
+                  All deals
+                </Link>
+              </CardHeader>
+              {dealsLoading ? (
+                <Skeleton className="h-24 w-full" />
+              ) : deals.length === 0 ? (
+                <EmptyState
+                  title="No active deals"
+                  description="Convert a lead or create a deal in Pipeline."
+                />
+              ) : (
+                <ul className="divide-y divide-[var(--dn-color-divider)]">
+                  {deals.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/crm/records/opportunity/${d.id}`}
+                        className="truncate text-[12.5px] font-medium text-[var(--dn-color-text-strong)] hover:text-[var(--dn-color-primary)]"
+                      >
+                        {d.title}
+                      </Link>
+                      <span className="dn-tabular text-[12.5px] font-semibold text-[var(--dn-color-primary)]">
+                        {formatInrMinor(d.amount_minor, d.currency_code)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            {/* Recent Leads */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--dn-color-text-strong)]">
+                  <Target className="h-4 w-4 text-[var(--dn-color-sidebar)]" />
+                  Recent Leads
+                </h2>
+                <Link
+                  href="/crm/leads"
+                  className="text-[12px] font-medium text-[var(--dn-color-primary)] hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+              <DataTable
+                columns={leadColumns}
+                rows={leads}
+                rowKey={(r) => r.id}
+                loading={leadsLoading}
+                error={leadsError}
+                emptyTitle="No leads yet"
+                emptyDescription="Add your first lead from Leads."
+              />
             </div>
-            <DataTable
-              columns={leadColumns}
-              rows={leads}
-              rowKey={(r) => r.id}
-              loading={leadsLoading}
-              error={leadsError}
-              emptyTitle="No leads yet"
-              emptyDescription="Add your first lead from the Leads workspace."
-            />
           </div>
         </div>
 
-        {/* Right Rail: Tasks */}
+        {/* Right Rail */}
         <div className="space-y-3 lg:col-span-4">
           <Card>
             <CardHeader>
@@ -359,6 +419,21 @@ export default function DashboardPage() {
                 ))}
               </ul>
             )}
+          </Card>
+
+          <Card className="bg-[var(--dn-palette-canvas)]">
+            <div className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dn-color-info)]" />
+              <div className="space-y-1 text-[11.5px] text-[var(--dn-color-text-secondary)]">
+                <p className="font-semibold text-[var(--dn-color-text-strong)]">
+                  Metric Integrity
+                </p>
+                <p>
+                  Talk time is marked <strong>Unavailable</strong> when calls lack duration metadata
+                  — never fabricated as 0.
+                </p>
+              </div>
+            </div>
           </Card>
         </div>
       </div>

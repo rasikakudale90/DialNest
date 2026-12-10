@@ -3,7 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Bot, CheckCircle2, Edit3, RefreshCw, Volume2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Bot,
+  CheckCircle2,
+  Copy,
+  Edit3,
+  RefreshCw,
+  Search,
+  Volume2,
+} from "lucide-react";
 import { API_BASE_URL, apiFetch } from "@/lib/api/client";
 import { CallRecord, RecordingIntelligence } from "@/lib/api/calls-types";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -38,10 +47,13 @@ export default function CallDetailPage() {
   const canAiRead = hasPermission("ai:read");
   const canAiReview = hasPermission("ai:review");
 
+  const audioRef = React.useRef<HTMLAudioElement>(null);
+
   const [call, setCall] = React.useState<CallRecord | null>(null);
   const [intelligence, setIntelligence] = React.useState<RecordingIntelligence | null>(null);
   const [playbackUrl, setPlaybackUrl] = React.useState<string | null>(null);
   const [highlightedSegments, setHighlightedSegments] = React.useState<Set<string>>(new Set());
+  const [transcriptQuery, setTranscriptQuery] = React.useState("");
 
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -94,6 +106,21 @@ export default function CallDetailPage() {
     void load();
   }, [load]);
 
+  const jumpToTimestamp = (startMs: number | null) => {
+    if (startMs === null || !audioRef.current) return;
+    audioRef.current.currentTime = startMs / 1000;
+    void audioRef.current.play().catch(() => {});
+  };
+
+  const copyTranscript = () => {
+    if (!intelligence?.transcript) return;
+    const text = intelligence.transcript.segments
+      .map((s) => `[${formatMs(s.start_ms)}] ${s.speaker_label ?? "Speaker"}: ${s.corrected_text ?? s.text}`)
+      .join("\n");
+    void navigator.clipboard?.writeText(text);
+    pushToast({ tone: "info", title: "Transcript copied" });
+  };
+
   const handleSaveCorrection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editSegId) return;
@@ -124,6 +151,16 @@ export default function CallDetailPage() {
     }
   };
 
+  const visibleSegments = React.useMemo(() => {
+    const segs = intelligence?.transcript?.segments ?? [];
+    if (!transcriptQuery.trim()) return segs;
+    const q = transcriptQuery.trim().toLowerCase();
+    return segs.filter((s) =>
+      (s.corrected_text ?? s.text).toLowerCase().includes(q) ||
+      (s.speaker_label ?? "").toLowerCase().includes(q),
+    );
+  }, [intelligence, transcriptQuery]);
+
   if (!canCrm) return <PermissionDenied />;
 
   return (
@@ -137,7 +174,7 @@ export default function CallDetailPage() {
       </Link>
 
       <PageHeader
-        title={call ? `Call · ${call.normalized_phone || call.phone_number}` : "Call Intelligence"}
+        title={call ? `Call Intelligence · ${call.normalized_phone || call.phone_number}` : "Call Intelligence"}
         description={call ? `${call.direction} · ${formatDateTime(call.occurred_at)}` : undefined}
         actions={
           <Button
@@ -179,23 +216,15 @@ export default function CallDetailPage() {
                     {call.recording_processing_state ?? "No recording"}
                   </dd>
                 </div>
-                {call.unavailable_fields.length > 0 && (
-                  <div className="flex justify-between">
-                    <dt className="text-[var(--dn-color-text-secondary)]">Unavailable Fields</dt>
-                    <dd className="text-[11.5px] text-[var(--dn-color-text-secondary)]">
-                      {call.unavailable_fields.join(", ")}
-                    </dd>
-                  </div>
-                )}
               </dl>
 
               {playbackUrl && (
                 <div className="mt-3 border-t border-[var(--dn-color-divider)] pt-3">
                   <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--dn-color-text-strong)]">
                     <Volume2 className="h-3.5 w-3.5 text-[var(--dn-color-sidebar)]" />
-                    Authorized Audio Playback
+                    Synced Audio Player
                   </div>
-                  <audio controls src={playbackUrl} className="w-full" preload="none" />
+                  <audio ref={audioRef} controls src={playbackUrl} className="w-full" preload="none" />
                 </div>
               )}
             </Card>
@@ -208,7 +237,7 @@ export default function CallDetailPage() {
                     AI Insights &amp; Evidence
                   </CardTitle>
                   <CardDescription>
-                    Assistive insights linked to transcript evidence segments
+                    Click evidence links to highlight transcript turns
                   </CardDescription>
                 </div>
               </CardHeader>
@@ -232,15 +261,13 @@ export default function CallDetailPage() {
                     >
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
                         <Badge tone="primary">{ins.insight_type}</Badge>
-                        <div className="flex items-center gap-1.5">
-                          {ins.is_human_verified ? (
-                            <Badge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
-                              Human verified
-                            </Badge>
-                          ) : (
-                            <Badge tone="neutral">AI · {ins.confidence_label}</Badge>
-                          )}
-                        </div>
+                        {ins.is_human_verified ? (
+                          <Badge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
+                            Human verified
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">AI · {ins.confidence_label}</Badge>
+                        )}
                       </div>
                       <p className="text-[12.5px] text-[var(--dn-color-text-strong)]">
                         {ins.human_override_text || ins.content_text}
@@ -248,12 +275,10 @@ export default function CallDetailPage() {
                       {ins.evidence_segment_ids.length > 0 && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setHighlightedSegments(new Set(ins.evidence_segment_ids))
-                          }
+                          onClick={() => setHighlightedSegments(new Set(ins.evidence_segment_ids))}
                           className="mt-1.5 text-[11px] font-medium text-[var(--dn-color-primary)] hover:underline"
                         >
-                          Highlight {ins.evidence_segment_ids.length} evidence segment(s)
+                          Jump to {ins.evidence_segment_ids.length} evidence segment(s)
                         </button>
                       )}
                     </li>
@@ -263,17 +288,41 @@ export default function CallDetailPage() {
             </Card>
           </div>
 
-          {/* Right: Transcript */}
+          {/* Right: Two-Speaker Chat-Bubble Transcript */}
           <div className="lg:col-span-7">
             <Card>
               <CardHeader>
                 <div>
-                  <CardTitle>Transcript</CardTitle>
+                  <CardTitle>Speaker Transcript</CardTitle>
                   <CardDescription>
-                    Click edit on any segment to submit a protected human correction
+                    Click timestamps to seek audio · Edit any turn to save human corrections
                   </CardDescription>
                 </div>
+                {intelligence?.transcript && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Copy className="h-3.5 w-3.5" />}
+                    onClick={copyTranscript}
+                  >
+                    Copy
+                  </Button>
+                )}
               </CardHeader>
+
+              {intelligence?.transcript && (
+                <div className="relative mb-3">
+                  <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[var(--dn-color-text-secondary)]" />
+                  <input
+                    type="search"
+                    aria-label="Search transcript"
+                    value={transcriptQuery}
+                    onChange={(e) => setTranscriptQuery(e.target.value)}
+                    placeholder="Search transcript..."
+                    className="h-8 w-full rounded-[var(--dn-radius-control)] border border-[var(--dn-color-border-card)] bg-[var(--dn-palette-canvas)] pr-3 pl-8 text-[12.5px]"
+                  />
+                </div>
+              )}
 
               {!intelligence?.transcript ? (
                 <EmptyState
@@ -281,51 +330,66 @@ export default function CallDetailPage() {
                   description="No transcript has been produced for this call yet."
                 />
               ) : (
-                <ul className="divide-y divide-[var(--dn-color-divider)]">
-                  {intelligence.transcript.segments.map((seg) => {
+                <div className="space-y-2.5">
+                  {visibleSegments.map((seg) => {
+                    const isCustomer = (seg.speaker_label ?? "").toLowerCase().includes("customer");
                     const isHighlighted = highlightedSegments.has(seg.id);
                     return (
-                      <li
+                      <div
                         key={seg.id}
                         className={cn(
-                          "py-2.5 transition-colors",
-                          isHighlighted && "rounded bg-[var(--dn-color-primary-subtle)] px-2.5",
+                          "flex flex-col",
+                          isCustomer ? "items-end" : "items-start",
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11.5px] font-semibold text-[var(--dn-color-text-strong)]">
-                              {seg.speaker_label || "Speaker"}
-                            </span>
-                            <span className="dn-tabular text-[11px] text-[var(--dn-color-text-secondary)]">
-                              {formatMs(seg.start_ms)} – {formatMs(seg.end_ms)}
-                            </span>
-                            {seg.is_uncertain && <Badge tone="warning">Uncertain</Badge>}
-                            {seg.corrected_text && <Badge tone="success">Corrected</Badge>}
-                          </div>
-                          {canAiReview && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditSegId(seg.id);
-                                setEditSegText(seg.corrected_text ?? seg.text);
-                                setEditSegReason("");
-                              }}
-                              aria-label="Correct transcript segment"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dn-color-primary)] hover:underline"
-                            >
-                              <Edit3 className="h-3 w-3" />
-                              Edit
-                            </button>
+                        <div
+                          className={cn(
+                            "max-w-[88%] rounded-[11px] border px-3.5 py-2.5",
+                            isCustomer
+                              ? "border-[rgb(189_121_69/35%)] bg-[var(--dn-color-warning-subtle)]"
+                              : "border-[var(--dn-color-border-card)] bg-[var(--dn-palette-canvas)]",
+                            isHighlighted && "ring-2 ring-[var(--dn-color-primary)]",
                           )}
+                        >
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-[var(--dn-color-text-strong)]">
+                                {seg.speaker_label || "Speaker"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => jumpToTimestamp(seg.start_ms)}
+                                className="dn-tabular rounded bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--dn-color-primary)] hover:underline"
+                              >
+                                {formatMs(seg.start_ms)}
+                              </button>
+                              {seg.is_uncertain && <Badge tone="warning">Uncertain</Badge>}
+                              {seg.corrected_text && <Badge tone="success">Corrected</Badge>}
+                            </div>
+                            {canAiReview && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditSegId(seg.id);
+                                  setEditSegText(seg.corrected_text ?? seg.text);
+                                  setEditSegReason("");
+                                }}
+                                aria-label="Correct transcript segment"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dn-color-primary)] hover:underline"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                Edit
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-[13px] text-[var(--dn-color-text-primary)]">
+                            {seg.corrected_text ?? seg.text}
+                          </p>
                         </div>
-                        <p className="mt-1 text-[13px] text-[var(--dn-color-text-primary)]">
-                          {seg.corrected_text ?? seg.text}
-                        </p>
-                      </li>
+                      </div>
                     );
                   })}
-                </ul>
+                </div>
               )}
             </Card>
           </div>

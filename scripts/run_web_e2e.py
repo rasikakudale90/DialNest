@@ -78,6 +78,7 @@ def main() -> int:
     web_env.update(
         {
             "NEXT_PUBLIC_API_BASE_URL": "http://127.0.0.1:8000",
+            "LOCAL_DEV_AUTH": "true",
             "AUTH_JWT_SECRET": TEST_JWT_SECRET,
             "AUTH_ISSUER_URL": TEST_ISSUER,
         }

@@ -6,6 +6,8 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/feedback/Skeleton";
 import { ErrorPanel, PermissionDenied } from "@/components/feedback/StatePanels";
 import { Card } from "@/components/ui/Card";
+import { apiFetch } from "@/lib/api/client";
+import { OrganizationDetail } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthContext";
 
 export interface WorkspaceGuardProps {
@@ -33,6 +35,18 @@ export function WorkspaceGuard({
     signOut,
     hasPermission,
   } = useAuth();
+
+  const [deviceConnectCode, setDeviceConnectCode] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!activeContext || !hasPermission("org:read")) {
+      setDeviceConnectCode(null);
+      return;
+    }
+    apiFetch<OrganizationDetail>("/api/v1/organizations/current")
+      .then((org) => setDeviceConnectCode(org.device_connect_code ?? null))
+      .catch(() => setDeviceConnectCode(null));
+  }, [activeContext, hasPermission]);
 
   React.useEffect(() => {
     if (loading) return;
@@ -85,6 +99,7 @@ export function WorkspaceGuard({
       title={title}
       permissions={permissions}
       organizationName={activeOrganization?.name}
+      deviceConnectCode={deviceConnectCode}
       userName={user.full_name}
       userEmail={user.email}
       onSwitchOrganization={() => router.push("/workspaces")}

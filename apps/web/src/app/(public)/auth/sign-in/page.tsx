@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { KeyRound, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronUp, KeyRound, LogIn, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
@@ -23,7 +23,9 @@ function SignInForm() {
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [fullName, setFullName] = React.useState("");
   const [bearerToken, setBearerToken] = React.useState("");
+  const [showAdvancedToken, setShowAdvancedToken] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -64,6 +66,34 @@ function SignInForm() {
     }
   };
 
+  const handleLocalEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/dev-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, fullName }),
+      });
+      const data = (await res.json()) as { access_token?: string; error?: { message?: string } };
+      if (!res.ok || !data.access_token) {
+        throw new Error(
+          data.error?.message ||
+            "Local dev sign-in is disabled. Configure Supabase Auth or use a Bearer JWT below.",
+        );
+      }
+      const me = await signInWithToken(data.access_token);
+      if (!me) throw new Error("Unable to verify session with DialNest API.");
+      pushToast({ tone: "success", title: "Signed in", description: `Welcome, ${me.user.full_name}` });
+      router.replace(nextPath);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleTokenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bearerToken.trim()) {
@@ -88,25 +118,25 @@ function SignInForm() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--dn-color-app-bg)] p-4">
-      <div className="mb-5 flex items-center gap-2.5">
+      <Link href="/" className="mb-5 flex items-center gap-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--dn-color-sidebar)] text-[13px] font-bold text-white">
           DN
         </span>
         <span className="text-[18px] font-semibold text-[var(--dn-color-text-strong)]">
           DialNest
         </span>
-      </div>
+      </Link>
 
       <Card className="w-full max-w-md">
         <CardHeader>
           <div>
-            <CardTitle>Sign in to workspace</CardTitle>
+            <CardTitle>Sign in to your workspace</CardTitle>
             <CardDescription>
-              Authenticated access is verified server-side against your organization memberships.
+              Access your organization&apos;s CRM, call logs, and AI intelligence.
             </CardDescription>
           </div>
           <Badge tone="info" icon={<ShieldCheck className="h-3 w-3" />}>
-            JWT
+            {supabaseConfigured ? "SSO / Auth" : "Local Dev"}
           </Badge>
         </CardHeader>
 
@@ -138,30 +168,76 @@ function SignInForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <Button type="submit" loading={submitting} className="w-full">
+            <Button type="submit" loading={submitting} leftIcon={<LogIn className="h-4 w-4" />} className="w-full">
               Sign in
             </Button>
           </form>
         ) : (
-          <form onSubmit={handleTokenLogin} className="space-y-3.5">
-            <Textarea
-              label="Bearer Access Token (OIDC / Local HS256 JWT)"
-              required
-              rows={4}
-              value={bearerToken}
-              onChange={(e) => setBearerToken(e.target.value)}
-              placeholder="Paste your signed JWT issued by Supabase Auth or local dev issuer"
-              hint="Verified by GET /api/v1/auth/me. Stored in sessionStorage only."
-            />
-            <Button
-              type="submit"
-              loading={submitting}
-              leftIcon={<KeyRound className="h-4 w-4" />}
-              className="w-full"
-            >
-              Verify token &amp; sign in
-            </Button>
-          </form>
+          <div className="space-y-4">
+            <form onSubmit={handleLocalEmailLogin} className="space-y-3.5">
+              <Input
+                label="Work Email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="rasika@dialnest.in"
+              />
+              <Input
+                label="Full Name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Rasika Kudale"
+                hint="Local workspace session verified by DialNest API."
+              />
+              <Button
+                type="submit"
+                loading={submitting}
+                leftIcon={<LogIn className="h-4 w-4" />}
+                className="w-full"
+              >
+                Sign in to workspace
+              </Button>
+            </form>
+
+            <div className="border-t border-[var(--dn-color-divider)] pt-3">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedToken((p) => !p)}
+                className="flex w-full items-center justify-between text-[12px] font-medium text-[var(--dn-color-text-secondary)] hover:text-[var(--dn-color-text-strong)]"
+              >
+                <span>Advanced: Sign in with Bearer JWT</span>
+                {showAdvancedToken ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              {showAdvancedToken && (
+                <form onSubmit={handleTokenLogin} className="mt-3 space-y-2.5">
+                  <Textarea
+                    label="Bearer Access Token"
+                    rows={3}
+                    value={bearerToken}
+                    onChange={(e) => setBearerToken(e.target.value)}
+                    placeholder="Paste signed OIDC / HS256 JWT..."
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="secondary"
+                    loading={submitting}
+                    leftIcon={<KeyRound className="h-3.5 w-3.5" />}
+                    className="w-full"
+                  >
+                    Verify token &amp; sign in
+                  </Button>
+                </form>
+              )}
+            </div>
+          </div>
         )}
 
         <div className="mt-4 border-t border-[var(--dn-color-divider)] pt-3 text-center text-[11.5px] text-[var(--dn-color-text-secondary)]">

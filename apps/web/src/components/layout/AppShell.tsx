@@ -10,6 +10,7 @@ export interface AppShellProps {
   title?: string;
   permissions?: ReadonlySet<string>;
   organizationName?: string;
+  deviceConnectCode?: string | null;
   userEmail?: string;
   userName?: string;
   unreadNotifications?: number;
@@ -22,6 +23,7 @@ export function AppShell({
   title,
   permissions,
   organizationName,
+  deviceConnectCode,
   userEmail,
   userName,
   unreadNotifications,
@@ -46,6 +48,7 @@ export function AppShell({
           <Topbar
             title={title}
             organizationName={organizationName}
+            deviceConnectCode={deviceConnectCode}
             userEmail={userEmail}
             userName={userName}
             unreadNotifications={unreadNotifications}

@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, Building2, LogOut, Menu } from "lucide-react";
+import { Bell, Building2, Copy, LogOut, Menu, Smartphone } from "lucide-react";
+import { useToast } from "@/components/feedback/Toast";
 
 export interface TopbarProps {
   title?: string;
   organizationName?: string;
+  deviceConnectCode?: string | null;
   userEmail?: string;
   userName?: string;
   unreadNotifications?: number;
@@ -18,6 +20,7 @@ export interface TopbarProps {
 export function Topbar({
   title = "Workspace",
   organizationName,
+  deviceConnectCode,
   userEmail,
   userName,
   unreadNotifications = 0,
@@ -25,6 +28,17 @@ export function Topbar({
   onSwitchOrganization,
   onSignOut,
 }: TopbarProps) {
+  const { pushToast } = useToast();
+
+  const copyConnectCode = () => {
+    if (!deviceConnectCode || typeof navigator === "undefined") return;
+    void navigator.clipboard?.writeText(deviceConnectCode);
+    pushToast({
+      tone: "info",
+      title: "Device Connect Code copied",
+      description: deviceConnectCode,
+    });
+  };
   return (
     <header className="sticky top-0 z-30 flex h-[var(--dn-header-height)] items-center justify-between gap-3 border-b border-[var(--dn-color-border-card)] bg-[var(--dn-color-card)] px-4 lg:px-5">
       <div className="flex min-w-0 items-center gap-3">
@@ -42,6 +56,22 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2">
+        {deviceConnectCode && (
+          <button
+            type="button"
+            onClick={copyConnectCode}
+            title="Android Device Connect Code (click to copy)"
+            className="hidden items-center gap-1.5 rounded-[var(--dn-radius-pill)] border border-[var(--dn-color-border-card)] bg-[var(--dn-palette-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--dn-color-text-secondary)] hover:border-[var(--dn-color-border-card-hover)] hover:text-[var(--dn-color-text-strong)] md:inline-flex"
+          >
+            <Smartphone className="h-3 w-3 text-[var(--dn-color-chart-teal)]" aria-hidden="true" />
+            <span>Code:</span>
+            <span className="dn-tabular font-semibold text-[var(--dn-color-text-strong)]">
+              {deviceConnectCode}
+            </span>
+            <Copy className="h-3 w-3 opacity-70" aria-hidden="true" />
+          </button>
+        )}
+
         {organizationName && (
           <button
             type="button"
