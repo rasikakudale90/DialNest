@@ -1,0 +1,41 @@
+# DialNest Implementation Progress
+
+**Last Updated:** 2026-12-10  
+**Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
+**Current Milestone:** Backend Complete & Fully Verified — Ready for Frontend (`apps/web`) once Owner supplies UI/UX designs.
+
+---
+
+## Completed Milestones
+
+| Milestone | Commit SHA | Summary | Verification Status |
+|---|---|---|---|
+| **CallOS Live Crawl** | *(Docs on main)* | Read-only live crawl of `https://callos.in/` captured into `docs/competitor-research/callos/` (7 files). Provisional design docs (`docs/design/*`) placed **ON HOLD** per Owner direction (`ADR-004`). | Verified |
+| **Phase 0 — Baseline & Governance** | `f83dbe0` | `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_PLAN.md`, `REQUIREMENTS_TRACEABILITY.md`, `THREAT_MODEL.md`, `ADR-001..004`, `.gitignore`. | Verified |
+| **Phase 1 — Backend Foundation** | `976e396` | `services/api` (`dialnest_api`: strict env config, error envelopes, redacting JSON logs, ASGI middleware, health/readiness), `services/worker` (`dialnest_worker`), Alembic baseline `20261209_0001`, Docker Compose, CI workflow, `.env.example`, `ENVIRONMENT_VARIABLES.md`, OpenAPI export. | Verified |
+| **Phase 2 — Identity, Org, RBAC & RLS** | `eb6cd93` | Users, organizations, teams hierarchy tree, RBAC permission catalogue & scope ceilings, invitations, Super Admin separation & support grants, immutable audit events, migration `20261209_0002`, negative tenant-isolation suite. | Verified |
+| **Phase 3 — Universal CRM & Onboarding** | `e2a8865` | Pipelines, stages, accounts, contacts, leads, deals/opportunities (minor-unit INR, optimistic concurrency), stage history, activities, tasks, India phone normalization, duplicate merge, timeline, bulk CSV employee onboarding, migration `20261209_0003`. | Verified |
+| **Phase 5 — Recordings, Outbox & Gemini AI** | `0921418` | Calls, device recording auth & revocation, private signed local/S3 storage, magic-byte & SHA-256 deduplication, outbox `ProcessingJob` with leases & dead-letter recovery, Gemini/Mock AI adapter, evidence-linked insights, human correction survival, approval queue, webhook idempotency, migration `20261209_0004`. | Verified |
+| **Phase 6 — Analytics, SSE, Notifications & Ops** | `0a662ad` | Role-scoped analytics (`unavailable` vs `0`), audited CSV export, durable notifications + Brevo/Console email adapter + preferences, tenant-filtered SSE stream (`/api/v1/events/stream`), usage metering & capacity safeguards, migration `20261209_0005`. | Verified |
+| **Phase 7 — Security, Retention & Runbooks** | `20b67c2` | Retention policies, legal holds, cascading deletion of audio + derived AI artifacts, security headers middleware, architecture docs & ops runbooks, migration `20261209_0006`. | Verified |
+| **CI Migration Fix** | `ea5fe76` | Added missing logger `qualname` entries in `database/alembic.ini` and scoped CI `pg_isready` check. First green CI Run #7. | Verified |
+| **Backend Completeness Pass** | `418ce16` | Added `/auth/me`, `GET /invitations`, full CRM `GET`/`PATCH` + lead conversion + custom pipelines/stages + allowlisted sorting + CSV export/bulk contact import, `GET /calls` & `/calls/{id}?include_timeline=true`, `POST /recordings/{id}/retry`, outbox relay & beat schedule, auto-notifications, `POST /governance/retention-sweep`, sliding-window `429` rate limiter, `integration_connections` + HMAC-SHA256 signed/replay-checked webhooks, migration `20261209_0007`, and PostgreSQL RLS CI test. | Verified |
+| **PostgreSQL RLS NULLIF Hardening** | `2316b87` | Added forward migration `20261209_0008` updating all 38 tenant RLS policies to `NULLIF(current_setting('app.current_organization_id', true), '')::uuid`. CI Run #9 (`48288291470`) passed all steps including live PostgreSQL 16 migrations, wheel builds, OpenAPI parity, and live PostgreSQL RLS probe. | Verified |
+| **Postman / Newman End-to-End Suite** | `c7d52e4` | Created `tests/postman/DialNest.postman_collection.json`, `tests/postman/DialNest.postman_environment.json`, and live runner `scripts/run_postman_tests.py`. Verified **63/63** HTTP requests and **84/84** assertions against a live `uvicorn` server with zero failures. | Verified |
+
+---
+
+## Latest Verification Snapshot
+
+- **Postman / Newman (`python scripts/run_postman_tests.py`):** **63/63 requests, 84/84 assertions passed** (`0` failed).
+- **Pytest (`pytest -v`):** **33 passed, 1 skipped** locally on SQLite (`test_postgres_migrations_match_orm_and_rls_isolates_tenants` runs against live PostgreSQL 16 in GitHub Actions CI).
+- **Static & Type Checks:** `ruff check` (`All checks passed`), `ruff format --check` (`89 files already formatted`), `mypy` (`Success: no issues found in 64 source files`).
+- **Alembic Migrations:** `20261209_0001` through `20261209_0008` verified against clean PostgreSQL 16 in CI Run #9 (`48288291470`).
+
+---
+
+## Next Session Starting Point
+
+1. **Await Product Owner UI/UX Designs** (per `ADR-004`).
+2. **Phase 4 — Web Frontend (`apps/web`):** Scaffold Next.js App Router + TypeScript + Tailwind workspace consuming `packages/contracts/openapi.json` and `/api/v1/*` endpoints.
+3. **Phase 8 — Android & Pilot Integrations:** Android app (`apps/android`) and any approved P1/P2 features once Web core is underway.
