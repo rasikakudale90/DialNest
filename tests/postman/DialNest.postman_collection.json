@@ -1,0 +1,2540 @@
+{
+  "info": {
+    "name": "DialNest Backend API Suite",
+    "_postman_id": "d1a10000-0000-4000-8000-000000000001",
+    "description": "End-to-end Postman test suite covering DialNest P0 backend APIs, RBAC, tenant isolation, CRM, recordings/AI, analytics, notifications, integrations, and governance.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Health & Identity",
+      "item": [
+        {
+          "name": "Health Live",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/health/live",
+              "host": [
+                "{{base_url}}{{api_prefix}}/health/live"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('request_id header present', () => pm.response.to.have.header('X-Request-ID'));",
+                  "pm.test('security headers present', () => { pm.response.to.have.header('X-Content-Type-Options'); pm.response.to.have.header('X-Frame-Options'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health Ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/health/ready",
+              "host": [
+                "{{base_url}}{{api_prefix}}/health/ready"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 or 503', () => pm.expect([200, 503]).to.include(pm.response.code));",
+                  "pm.test('database ready', () => pm.expect(pm.response.json().dependencies.database).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthenticated Auth Me Returns 401 Envelope",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/auth/me",
+              "host": [
+                "{{base_url}}{{api_prefix}}/auth/me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error envelope', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth Me (Before Org)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/auth/me",
+              "host": [
+                "{{base_url}}{{api_prefix}}/auth/me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('active_context null', () => pm.expect(pm.response.json().active_context).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Organization A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/organizations",
+              "host": [
+                "{{base_url}}{{api_prefix}}/organizations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Org A\",\n  \"slug\": \"postman-org-a-{{run_tag}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('org_a_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth Me (With Org A Context)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/auth/me",
+              "host": [
+                "{{base_url}}{{api_prefix}}/auth/me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('org scope', () => pm.expect(pm.response.json().active_context.effective_scope).to.eql('organization'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Organizations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/organizations/mine",
+              "host": [
+                "{{base_url}}{{api_prefix}}/organizations/mine"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current Organization",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/organizations/current",
+              "host": [
+                "{{base_url}}{{api_prefix}}/organizations/current"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Current Organization",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/organizations/current",
+              "host": [
+                "{{base_url}}{{api_prefix}}/organizations/current"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Org A Updated\",\n  \"timezone\": \"Asia/Kolkata\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('name updated', () => pm.expect(pm.response.json().name).to.eql('Postman Org A Updated'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Hierarchy, RBAC & Onboarding",
+      "item": [
+        {
+          "name": "Get Permission Catalogue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/roles/permissions",
+              "host": [
+                "{{base_url}}{{api_prefix}}/roles/permissions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('non-empty catalogue', () => pm.expect(pm.response.json().length).to.be.above(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/roles",
+              "host": [
+                "{{base_url}}{{api_prefix}}/roles"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const emp = pm.response.json().find(r => r.slug === 'employee');",
+                  "pm.environment.set('employee_role_id', emp.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Custom Role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/roles",
+              "host": [
+                "{{base_url}}{{api_prefix}}/roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Analyst\",\n  \"slug\": \"qa-analyst-{{run_tag}}\",\n  \"default_scope\": \"team\",\n  \"permissions\": [\n    \"crm:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/teams",
+              "host": [
+                "{{base_url}}{{api_prefix}}/teams"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Inside Sales {{run_tag}}\",\n  \"unit_type\": \"team\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('team_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Teams",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/teams",
+              "host": [
+                "{{base_url}}{{api_prefix}}/teams"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Team",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/teams/{{team_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/teams/{{team_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Inside Sales West {{run_tag}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Invitation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/invitations",
+              "host": [
+                "{{base_url}}{{api_prefix}}/invitations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rep.postman@example.com\",\n  \"role_id\": \"{{employee_role_id}}\",\n  \"team_id\": \"{{team_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('invite_token', pm.response.json().invite_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Invitations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/invitations?status=pending",
+              "host": [
+                "{{base_url}}{{api_prefix}}/invitations?status=pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('pending invite listed', () => pm.expect(pm.response.json().total).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept Invitation As Rep",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rep_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/invitations/accept",
+              "host": [
+                "{{base_url}}{{api_prefix}}/invitations/accept"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invite_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('rep_membership_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Memberships",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/memberships",
+              "host": [
+                "{{base_url}}{{api_prefix}}/memberships"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Employee CSV Preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/onboarding/employees/import-preview",
+              "host": [
+                "{{base_url}}{{api_prefix}}/onboarding/employees/import-preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"csv_text\": \"email,full_name,role_slug,team_name\\ncsvrep@example.com,CSV Rep,employee,\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 valid row', () => pm.expect(pm.response.json().valid_count).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Employee CSV Commit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/onboarding/employees/import-commit",
+              "host": [
+                "{{base_url}}{{api_prefix}}/onboarding/employees/import-commit"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"csv_text\": \"email,full_name,role_slug,team_name\\ncsvrep@example.com,CSV Rep,employee,\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Universal CRM Lifecycle",
+      "item": [
+        {
+          "name": "Get Pipelines",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/pipelines",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/pipelines"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const stages = pm.response.json()[0].stages;",
+                  "pm.environment.set('stage_1_id', stages[0].id);",
+                  "pm.environment.set('stage_2_id', stages[1].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Custom Pipeline",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/pipelines",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/pipelines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Custom {{run_tag}}\",\n  \"entity_type\": \"deal\",\n  \"is_default\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('custom_pipeline_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add Custom Pipeline Stage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/pipelines/{{custom_pipeline_id}}/stages",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/pipelines/{{custom_pipeline_id}}/stages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Scheduled\",\n  \"position\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Call Dispositions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/dispositions",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/dispositions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/accounts",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/accounts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tech Pvt Ltd\",\n  \"industry\": \"SaaS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('account_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Account Detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Account",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"website\": \"https://postmantech.example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('version bumped', () => pm.expect(pm.response.json().version).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Account Stale Version Returns 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/accounts/{{account_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"name\": \"Stale\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/contacts",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/contacts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Priya Nair\",\n  \"phone\": \"9810011223\",\n  \"email\": \"priya@example.com\",\n  \"account_id\": \"{{account_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('India E164 norm', () => pm.expect(pm.response.json().normalized_phone).to.eql('+919810011223'));",
+                  "pm.environment.set('contact_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate Contact Rejected With 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/contacts",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/contacts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Priya Dup\",\n  \"phone\": \"+91 98100 11223\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('DUPLICATE_DETECTED', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICATE_DETECTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Contact Detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Contact",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"full_name\": \"Priya Nair Sharma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Lead",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/leads",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/leads"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Inbound Demo Lead\",\n  \"full_name\": \"Rohan Verma\",\n  \"phone\": \"9833011224\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('lead_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch Lead",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/leads/{{lead_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/leads/{{lead_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"disposition\": \"Hot\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Convert Lead To Contact & Opportunity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/leads/{{lead_id}}/convert",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/leads/{{lead_id}}/convert"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"create_deal\": true,\n  \"amount_minor\": 150000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('deal_id', pm.response.json().opportunity.id);",
+                  "pm.environment.set('converted_contact_id', pm.response.json().contact.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transition Opportunity Stage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/opportunities/{{deal_id}}/stage",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/opportunities/{{deal_id}}/stage"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_stage_id\": \"{{stage_2_id}}\",\n  \"expected_version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Activity & Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/tasks",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/tasks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Send proposal\",\n  \"assigned_to_membership_id\": \"{{rep_membership_id}}\",\n  \"entity_type\": \"contact\",\n  \"entity_id\": \"{{converted_contact_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('task_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Task",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rep_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/tasks/{{task_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/tasks/{{task_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"status\": \"completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export CRM CSV (Owner Allowed)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/export?entity_type=contacts",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/export?entity_type=contacts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export CRM CSV (Rep Denied 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rep_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/export?entity_type=contacts",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/export?entity_type=contacts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Calls, Recordings, AI & Integrations",
+      "item": [
+        {
+          "name": "Log Call Record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/calls",
+              "host": [
+                "{{base_url}}{{api_prefix}}/calls"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"direction\": \"outgoing\",\n  \"phone_number\": \"9833011224\",\n  \"duration_seconds\": 48,\n  \"contact_id\": \"{{converted_contact_id}}\",\n  \"unavailable_fields\": [\n    \"carrier_name\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('call_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Calls",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/calls?contact_id={{converted_contact_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/calls?contact_id={{converted_contact_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('call listed', () => pm.expect(pm.response.json().total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Call With Enriched Contact Timeline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/calls/{{call_id}}?include_timeline=true",
+              "host": [
+                "{{base_url}}{{api_prefix}}/calls/{{call_id}}?include_timeline=true"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('timeline included', () => pm.expect(pm.response.json().contact_timeline.length).to.be.above(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Init Recording Upload Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "postman-upload-{{run_tag}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/recordings/upload-sessions",
+              "host": [
+                "{{base_url}}{{api_prefix}}/recordings/upload-sessions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filename\": \"demo.wav\",\n  \"mime_type\": \"audio/wav\",\n  \"declared_bytes\": 172,\n  \"call_id\": \"{{call_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('recording_id', pm.response.json().recording_id);",
+                  "pm.environment.set('upload_url', pm.response.json().upload_url);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Binary WAV Audio",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('wav_b64', 'UklGRqQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YYAAAAAAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQ==');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "audio/wav"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "C:\\Users\\Rasika\\AppData\\Local\\Temp\\dialnest_postman_51ege2j5\\sample.wav"
+              }
+            },
+            "url": {
+              "raw": "{{upload_url}}",
+              "host": [
+                "{{upload_url}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Finalize Recording Upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/recordings/{{recording_id}}/finalize",
+              "host": [
+                "{{base_url}}{{api_prefix}}/recordings/{{recording_id}}/finalize"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duration_seconds\": 48\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('queued', () => pm.expect(pm.response.json().processing_state).to.eql('queued'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Playback Signed URL",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/recordings/{{recording_id}}/playback-url",
+              "host": [
+                "{{base_url}}{{api_prefix}}/recordings/{{recording_id}}/playback-url"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('playback_url', pm.response.json().playback_url);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stream Playback From Signed URL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{playback_url}}",
+              "host": [
+                "{{playback_url}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upsert Telephony Integration",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/integrations/telephony/exotel",
+              "host": [
+                "{{base_url}}{{api_prefix}}/integrations/telephony/exotel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": \"Exotel India\",\n  \"is_enabled\": true,\n  \"webhook_key_id\": \"pm-k1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signed Telephony Webhook (HMAC + Timestamp)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "X-DialNest-Timestamp",
+                "value": "{{wh_ts}}"
+              },
+              {
+                "key": "X-DialNest-Signature",
+                "value": "{{wh_sig}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/integrations/telephony/exotel/webhook",
+              "host": [
+                "{{base_url}}{{api_prefix}}/integrations/telephony/exotel/webhook"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"external_event_id\": \"pm-evt-{{run_tag}}\",\n  \"event_type\": \"call.completed\",\n  \"payload\": {\n    \"sid\": \"pm1\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Math.floor(Date.now() / 1000).toString();",
+                  "pm.environment.set('wh_ts', ts);",
+                  "const raw = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const sig = CryptoJS.HmacSHA256(ts + '.' + raw, pm.environment.get('webhook_secret')).toString(CryptoJS.enc.Hex);",
+                  "pm.environment.set('wh_sig', 'sha256=' + sig);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('not duplicate', () => pm.expect(pm.response.json().duplicate).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05. Analytics, Notifications, Ops & Governance",
+      "item": [
+        {
+          "name": "Analytics Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/analytics/summary",
+              "host": [
+                "{{base_url}}{{api_prefix}}/analytics/summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analytics Export CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/analytics/export",
+              "host": [
+                "{{base_url}}{{api_prefix}}/analytics/export"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rep Notifications Inbox",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rep_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/notifications",
+              "host": [
+                "{{base_url}}{{api_prefix}}/notifications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('task notification delivered', () => pm.expect(pm.response.json().items.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Operations Usage Metering",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/operations/usage",
+              "host": [
+                "{{base_url}}{{api_prefix}}/operations/usage"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Audit Events Trail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/audit-events",
+              "host": [
+                "{{base_url}}{{api_prefix}}/audit-events"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('audit rows recorded', () => pm.expect(pm.response.json().total).to.be.above(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Recording Legal Hold",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/legal-hold",
+              "host": [
+                "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/legal-hold"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hold\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Recording Blocked By Legal Hold",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/delete",
+              "host": [
+                "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/delete"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('blocked_legal_hold', () => pm.expect(pm.response.json().status).to.eql('blocked_legal_hold'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Release Legal Hold & Cascade Delete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/legal-hold",
+              "host": [
+                "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/legal-hold"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hold\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm Cascading Delete Completes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{owner_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/delete",
+              "host": [
+                "{{base_url}}{{api_prefix}}/governance/recordings/{{recording_id}}/delete"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('completed', () => pm.expect(pm.response.json().status).to.eql('completed'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06. Cross-Tenant Isolation Negative Checks",
+      "item": [
+        {
+          "name": "Create Organization B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenant_b_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/organizations",
+              "host": [
+                "{{base_url}}{{api_prefix}}/organizations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Org B\",\n  \"slug\": \"postman-org-b-{{run_tag}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('org_b_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant B Cannot Read Tenant A Contact",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenant_b_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_b_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}",
+              "host": [
+                "{{base_url}}{{api_prefix}}/crm/contacts/{{contact_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant B Cannot Access Tenant A Org Header",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenant_b_token}}"
+              },
+              {
+                "key": "X-Organization-Id",
+                "value": "{{org_a_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/audit-events",
+              "host": [
+                "{{base_url}}{{api_prefix}}/audit-events"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
