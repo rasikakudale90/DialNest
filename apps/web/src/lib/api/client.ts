@@ -1,4 +1,5 @@
 import { ApiErrorEnvelope, ApiFieldError } from "./types";
+import { webEnv } from "@/lib/config/env";
 import {
   clearSession,
   getAccessToken,
@@ -6,8 +7,7 @@ import {
   getSupportGrantId,
 } from "@/lib/auth/session-store";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "http://localhost:8000";
+export const API_BASE_URL = webEnv.apiBaseUrl;
 
 export class ApiError extends Error {
   readonly status: number;

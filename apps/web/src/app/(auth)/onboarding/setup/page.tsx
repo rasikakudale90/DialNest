@@ -6,6 +6,7 @@ import { Building2 } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { OrganizationDetail } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { webEnv } from "@/lib/config/env";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Input";
@@ -19,8 +20,10 @@ export default function OnboardingSetupPage() {
 
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
-  const [timezone, setTimezone] = React.useState("Asia/Kolkata");
-  const [locale, setLocale] = React.useState("en-IN");
+  const [adminPassword, setAdminPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [timezone, setTimezone] = React.useState(webEnv.defaultTimezone);
+  const [locale, setLocale] = React.useState(webEnv.defaultLocale);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -33,6 +36,18 @@ export default function OnboardingSetupPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (webEnv.requireOrgPassword) {
+      if (adminPassword.length < 8) {
+        setError("Organization admin password must be at least 8 characters.");
+        return;
+      }
+      if (adminPassword !== confirmPassword) {
+        setError("Organization admin passwords do not match.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const rawSlug = (slug.trim() || name.trim())
@@ -65,7 +80,7 @@ export default function OnboardingSetupPage() {
       <Card className="w-full max-w-lg shadow-[var(--dn-shadow-popover)]">
         <CardHeader>
           <div>
-            <CardTitle>Set up your DialNest organization</CardTitle>
+            <CardTitle>Set up your {webEnv.appName} organization</CardTitle>
             <CardDescription>
               Create your tenant workspace to start managing leads, pipelines, and call intelligence.
             </CardDescription>
@@ -88,6 +103,30 @@ export default function OnboardingSetupPage() {
             onChange={(e) => setSlug(e.target.value)}
             placeholder="kudale-motors"
           />
+          {webEnv.requireOrgPassword && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Workspace Admin Password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="Min 8 characters"
+              />
+              <Input
+                label="Confirm Password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+              />
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
               label="Timezone"

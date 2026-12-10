@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import Lenis from "lenis";
+import { webEnv } from "@/lib/config/env";
 
 export function LenisProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
+    if (!webEnv.enableMotion) return;
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;

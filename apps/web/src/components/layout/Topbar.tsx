@@ -40,7 +40,7 @@ export function Topbar({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[var(--dn-header-height)] items-center justify-between gap-3 bg-[var(--dn-color-app-bg)] px-4 lg:px-5">
+    <header className="relative z-30 flex h-[var(--dn-header-height)] items-center justify-between gap-3 bg-[var(--dn-color-app-bg)] px-4 lg:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <button
           type="button"

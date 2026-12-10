@@ -10,15 +10,20 @@ test.describe("DialNest Web End-to-End Suite", () => {
     await page.goto("/");
     await expect(page.getByText("Turn every sales call")).toBeVisible();
 
-    // 2. Sign in via Work Email + Full Name (local dev auth, zero JWT pasting)
+    // 2. Sign up with Full Name, Work Email, Password & Confirm Password
     await page.goto("/auth/sign-in");
-    await page.getByLabel(/work email/i).fill(`owner-${uniqueSuffix}@dialnest.in`);
+    await page.getByRole("tab", { name: "Sign Up" }).click();
     await page.getByLabel(/full name/i).fill("Rasika Kudale");
-    await page.getByRole("button", { name: /sign in to workspace/i }).click();
+    await page.getByLabel(/work email/i).fill(`owner-${uniqueSuffix}@dialnest.in`);
+    await page.getByLabel(/^password/i).fill("DialNest#2026");
+    await page.getByLabel(/confirm password/i).fill("DialNest#2026");
+    await page.getByRole("button", { name: /create account/i }).click();
 
-    // 3. First-run onboarding
+    // 3. First-run onboarding with Organization Admin Password
     await page.waitForURL("**/onboarding/setup");
     await page.getByLabel(/business \/ organization name/i).fill(`Kudale Motors ${uniqueSuffix}`);
+    await page.getByLabel(/workspace admin password/i).fill("OrgAdmin#2026");
+    await page.getByLabel(/confirm password/i).fill("OrgAdmin#2026");
     await page.getByRole("button", { name: /create organization/i }).click();
 
     // 4. Dashboard loads with active organization & Device Connect Code pill
@@ -81,10 +86,14 @@ test.describe("DialNest Web End-to-End Suite", () => {
     await page.waitForURL("**/settings/governance");
     await expect(page.getByRole("heading", { name: /data governance/i })).toBeVisible();
 
-    // 11. Mobile viewport responsiveness check
+    // 11. Mobile viewport responsiveness check & static (non-sticky) hamburger
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/dashboard");
-    await expect(page.getByRole("button", { name: /open navigation menu/i })).toBeVisible();
+    const hamburger = page.getByRole("button", { name: /open navigation menu/i });
+    await expect(hamburger).toBeVisible();
+    const headerPos = await page.locator("header").evaluate((el) => getComputedStyle(el).position);
+    expect(headerPos).not.toBe("sticky");
+    expect(headerPos).not.toBe("fixed");
 
     // 12. Sign out clears session & blocks protected route
     await page.setViewportSize({ width: 1280, height: 800 });

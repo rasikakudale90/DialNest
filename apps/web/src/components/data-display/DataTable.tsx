@@ -79,7 +79,7 @@ export function DataTable<T>({
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={cn(
-                    "transition-colors duration-[var(--dn-motion-fast)] hover:bg-[var(--dn-palette-canvas)]",
+                    "transition-colors duration-[var(--dn-motion-fast)] hover:bg-[rgb(71_127_153/6%)]",
                     onRowClick && "cursor-pointer",
                   )}
                 >

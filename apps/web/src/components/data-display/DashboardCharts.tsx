@@ -40,7 +40,7 @@ export function KpiSparkCard({
   const clampedPct = Math.max(8, Math.min(100, progressPct));
 
   return (
-    <Card className="flex flex-col justify-between gap-2.5 p-4">
+    <Card interactive className="flex flex-col justify-between gap-2.5 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold tracking-wider text-[var(--dn-color-text-secondary)] uppercase">

@@ -243,14 +243,17 @@ export function Sidebar({
                           aria-label={collapsed ? item.label : undefined}
                           onClick={onCloseMobile}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-[var(--dn-radius-control)] px-2.5 py-2 text-[13px] font-medium transition-colors duration-[var(--dn-motion-fast)]",
+                            "group flex items-center gap-2.5 rounded-[var(--dn-radius-control)] px-2.5 py-2 text-[13px] font-medium transition-all duration-[var(--dn-motion-fast)]",
                             collapsed && "justify-center px-0",
                             active
                               ? "bg-[var(--dn-color-sidebar-active)] text-[var(--dn-color-text-strong)] shadow-xs"
                               : "text-white/90 hover:bg-[var(--dn-color-sidebar-hover)] hover:text-white",
                           )}
                         >
-                          <span className="shrink-0" aria-hidden="true">
+                          <span
+                            className="shrink-0 transition-transform duration-[var(--dn-motion-fast)] group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          >
                             {item.icon}
                           </span>
                           {!collapsed && <span className="truncate">{item.label}</span>}

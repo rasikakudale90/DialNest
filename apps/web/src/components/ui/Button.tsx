@@ -53,8 +53,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={cn(
           "inline-flex items-center justify-center rounded-[var(--dn-radius-control)] font-medium",
-          "transition-colors duration-[var(--dn-motion-fast)] active:translate-y-[0.5px]",
-          "disabled:cursor-not-allowed disabled:opacity-55",
+          "transition-all duration-[var(--dn-motion-fast)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]",
+          "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55",
           variantClasses[variant],
           sizeClasses[size],
           className,

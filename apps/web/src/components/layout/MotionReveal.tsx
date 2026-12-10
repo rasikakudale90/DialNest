@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import gsap from "gsap";
+import { webEnv } from "@/lib/config/env";
 
 export function MotionReveal({
   children,
@@ -14,7 +15,7 @@ export function MotionReveal({
 
   React.useEffect(() => {
     const el = containerRef.current;
-    if (!el || typeof window === "undefined") return;
+    if (!el || typeof window === "undefined" || !webEnv.enableMotion) return;
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) return;

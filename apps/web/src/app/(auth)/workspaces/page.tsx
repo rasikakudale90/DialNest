@@ -7,6 +7,7 @@ import { ArrowRight, Building2, LogOut, Plus, ShieldAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { OrganizationDetail } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { webEnv } from "@/lib/config/env";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -32,6 +33,7 @@ export default function WorkspacesPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
+  const [adminPassword, setAdminPassword] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState<string | null>(null);
 
@@ -49,6 +51,10 @@ export default function WorkspacesPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError(null);
+    if (webEnv.requireOrgPassword && adminPassword.length < 8) {
+      setCreateError("Organization admin password must be at least 8 characters.");
+      return;
+    }
     setCreating(true);
     try {
       const rawSlug = (slug.trim() || name.trim())
@@ -62,8 +68,8 @@ export default function WorkspacesPage() {
         body: {
           name: name.trim(),
           slug: computedSlug,
-          locale: "en-IN",
-          timezone: "Asia/Kolkata",
+          locale: webEnv.defaultLocale,
+          timezone: webEnv.defaultTimezone,
         },
       });
       await switchOrganization(created.id);
@@ -204,6 +210,17 @@ export default function WorkspacesPage() {
             onChange={(e) => setSlug(e.target.value)}
             placeholder="acme-sales-india"
           />
+          {webEnv.requireOrgPassword && (
+            <Input
+              label="Workspace Admin Password"
+              type="password"
+              required
+              minLength={8}
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              placeholder="Min 8 characters"
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
