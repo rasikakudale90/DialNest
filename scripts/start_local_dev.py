@@ -85,7 +85,16 @@ def main() -> int:
     )
 
     api_proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "dialnest_api.main:app", "--host", "127.0.0.1", "--port", "8000"],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "dialnest_api.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ],
         cwd=str(ROOT),
         env=api_env,
     )
@@ -95,7 +104,15 @@ def main() -> int:
     web_env["AUTH_JWT_SECRET"] = TEST_JWT_SECRET
     web_env["AUTH_ISSUER_URL"] = TEST_ISSUER
     web_proc = subprocess.Popen(
-        ["cmd", "/c", "npx", "next", "start", "--hostname", "127.0.0.1", "--port", "3000"],
+        [
+            "node",
+            "node_modules/next/dist/bin/next",
+            "start",
+            "--hostname",
+            "127.0.0.1",
+            "--port",
+            "3000",
+        ],
         cwd=str(WEB_DIR),
         env=web_env,
     )

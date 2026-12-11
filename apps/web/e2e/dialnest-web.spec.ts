@@ -86,14 +86,13 @@ test.describe("DialNest Web End-to-End Suite", () => {
     await page.waitForURL("**/settings/governance");
     await expect(page.getByRole("heading", { name: /data governance/i })).toBeVisible();
 
-    // 11. Mobile viewport responsiveness check & static (non-sticky) hamburger
+    // 11. Mobile viewport responsiveness check & fixed/sticky hamburger
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/dashboard");
     const hamburger = page.getByRole("button", { name: /open navigation menu/i });
     await expect(hamburger).toBeVisible();
     const headerPos = await page.locator("header").evaluate((el) => getComputedStyle(el).position);
-    expect(headerPos).not.toBe("sticky");
-    expect(headerPos).not.toBe("fixed");
+    expect(headerPos).toBe("sticky");
 
     // 12. Sign out clears session & blocks protected route
     await page.setViewportSize({ width: 1280, height: 800 });

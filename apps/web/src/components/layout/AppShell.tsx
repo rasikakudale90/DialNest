@@ -35,7 +35,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--dn-color-outer-surround)] lg:p-3">
-      <div className="flex min-h-[calc(100vh-24px)] overflow-hidden bg-[var(--dn-color-app-bg)] text-[var(--dn-color-text-primary)] lg:rounded-[16px] lg:border lg:border-[rgb(133_134_175/35%)] lg:shadow-[var(--dn-shadow-popover)]">
+      <div className="flex min-h-[calc(100vh-24px)] overflow-x-clip bg-[var(--dn-color-app-bg)] text-[var(--dn-color-text-primary)] lg:rounded-[16px] lg:border lg:border-[rgb(133_134_175/35%)] lg:shadow-[var(--dn-shadow-popover)]">
         <Sidebar
           permissions={permissions}
           collapsed={collapsed}

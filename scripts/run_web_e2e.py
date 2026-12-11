@@ -31,7 +31,9 @@ def _wait_http(url: str, timeout: float = 30.0) -> None:
 
 
 def main() -> int:
-    tmpdir = Path(tempfile.mkdtemp(prefix="dialnest-web-e2e-"))
+    e2e_base = ROOT / "local_storage"
+    e2e_base.mkdir(parents=True, exist_ok=True)
+    tmpdir = Path(tempfile.mkdtemp(prefix="dialnest-web-e2e-", dir=str(e2e_base)))
     db_path = tmpdir / "e2e.db"
     storage_dir = tmpdir / "storage"
     storage_dir.mkdir(parents=True, exist_ok=True)
@@ -69,7 +71,16 @@ def main() -> int:
     subprocess.run([sys.executable, "-c", init_code], env=api_env, check=True)
 
     api_proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "dialnest_api.main:app", "--host", "127.0.0.1", "--port", "8000"],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "dialnest_api.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ],
         cwd=str(ROOT),
         env=api_env,
     )
@@ -81,10 +92,20 @@ def main() -> int:
             "LOCAL_DEV_AUTH": "true",
             "AUTH_JWT_SECRET": TEST_JWT_SECRET,
             "AUTH_ISSUER_URL": TEST_ISSUER,
+            "TEMP": str(tmpdir),
+            "TMP": str(tmpdir),
         }
     )
     web_proc = subprocess.Popen(
-        ["cmd", "/c", "npx", "next", "start", "--hostname", "127.0.0.1", "--port", "3000"],
+        [
+            "node",
+            "node_modules/next/dist/bin/next",
+            "start",
+            "--hostname",
+            "127.0.0.1",
+            "--port",
+            "3000",
+        ],
         cwd=str(WEB_DIR),
         env=web_env,
     )
@@ -93,7 +114,7 @@ def main() -> int:
         _wait_http("http://127.0.0.1:8000/api/v1/health/live", timeout=30)
         _wait_http("http://127.0.0.1:3000/", timeout=30)
         res = subprocess.run(
-            ["cmd", "/c", "npx", "playwright", "test"],
+            ["node", "node_modules/@playwright/test/cli.js", "test"],
             cwd=str(WEB_DIR),
             env=web_env,
             check=False,
