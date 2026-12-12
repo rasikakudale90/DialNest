@@ -78,7 +78,13 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:network"))
     implementation(project(":core:auth"))
+    implementation(project(":core:database"))
     implementation(project(":feature:auth"))
+    implementation(project(":feature:dashboard"))
+    implementation(project(":feature:crm"))
+    implementation(project(":feature:calls"))
+    implementation(project(":feature:ai"))
+    implementation(project(":feature:more"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

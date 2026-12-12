@@ -9,7 +9,7 @@
 ## 1. Current Project State
 - **Backend (`services/api`, `services/worker`, `database/`):** Complete, built, and verified for all P0 SRS requirements.
 - **Web Frontend (`apps/web`):** Phases A–G implemented and pushed (`f41db32`) in Next.js 15 App Router + TypeScript + Tailwind CSS v4. `docs/DESIGN_TOKEN.md` is synced to every implemented colour, gradient, font (`Plus Jakarta Sans` + `JetBrains Mono`), spacing, radius, shadow, and motion token in `apps/web/src/styles/tokens.css` & `globals.css`.
-- **Android (`apps/android`):** Implementation plan created ([ANDROID_IMPLEMENTATION_PLAN.md](file:///e:/DialNest/docs/implementation/ANDROID_IMPLEMENTATION_PLAN.md)) from 8 reference screenshots (`docs/images/*.jpeg` + `dashboard.png`) + `DialNest_SRS.md` (`AND-001..012`) + `DESIGN_TOKEN.md` §10. **Phases A & B** implemented and verified (`:app`, `:core:designsystem`, `:core:model`, `:core:network`, `:core:auth`, `:feature:auth`, 5-tab Bottom Navigation shell); **Phases C–F** remain.
+- **Android (`apps/android`):** Implementation plan ([ANDROID_IMPLEMENTATION_PLAN.md](file:///e:/DialNest/docs/implementation/ANDROID_IMPLEMENTATION_PLAN.md)) and verification matrix ([ANDROID_VERIFICATION_MATRIX.md](file:///e:/DialNest/docs/implementation/ANDROID_VERIFICATION_MATRIX.md)) complete. **Phases A–F** implemented and verified (`:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest` across all 12 modules).
 - **Competitor Reference:** Read-only CallOS web crawl artifacts live under `docs/competitor-research/callos/`, and CallOS Android reference screenshots live under `docs/images/*.jpeg`. Provisional docs in `docs/design/` are marked **ON HOLD** until owner designs arrive.
 
 ---
