@@ -1,8 +1,8 @@
 # DialNest Implementation Progress
 
-**Last Updated:** 2026-12-10  
+**Last Updated:** 2026-12-12  
 **Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
-**Current Milestone:** Backend & Web Frontend (`apps/web` Phases A–G) Complete & Verified — Ready for Android (`apps/android`) & Live Staging Smoke Tests.
+**Current Milestone:** Backend & Web Frontend (`apps/web` Phases A–G) Complete & Verified — Android (`apps/android`) Phases A & B Complete, Ready for Phase C (Employee Dashboard & Core CRM/Tasks).
 
 ---
 
@@ -22,11 +22,16 @@
 | **Backend Completeness Pass** | `418ce16` | Added `/auth/me`, `GET /invitations`, full CRM `GET`/`PATCH` + lead conversion + custom pipelines/stages + allowlisted sorting + CSV export/bulk contact import, `GET /calls` & `/calls/{id}?include_timeline=true`, `POST /recordings/{id}/retry`, outbox relay & beat schedule, auto-notifications, `POST /governance/retention-sweep`, sliding-window `429` rate limiter, `integration_connections` + HMAC-SHA256 signed/replay-checked webhooks, migration `20261209_0007`, and PostgreSQL RLS CI test. | Verified |
 | **PostgreSQL RLS NULLIF Hardening** | `2316b87` | Added forward migration `20261209_0008` updating all 38 tenant RLS policies to `NULLIF(current_setting('app.current_organization_id', true), '')::uuid`. CI Run #9 (`48288291470`) passed all steps including live PostgreSQL 16 migrations, wheel builds, OpenAPI parity, and live PostgreSQL RLS probe. | Verified |
 | **Postman / Newman End-to-End Suite** | `c7d52e4` | Created `tests/postman/DialNest.postman_collection.json`, `tests/postman/DialNest.postman_environment.json`, and live runner `scripts/run_postman_tests.py`. Verified **63/63** HTTP requests and **84/84** assertions against a live `uvicorn` server with zero failures. | Verified |
-| **Web Frontend Phases A–G (`apps/web`)** | *(Current)* | Implemented Next.js 15 App Router + TypeScript + Tailwind v4 web application: `DESIGN_TOKEN.md` tokens, SaaSlu-inspired `AppShell` (`#477F99` sidebar, `#F5F5FA` canvas, `#FFFFFF` cards with `#8586AF` outlines), Lenis + GSAP with `prefers-reduced-motion`, Auth/Workspace Switcher/RBAC, Dashboard, CRM (Leads/Contacts/Accounts/Pipeline/Timeline/Tasks), Calls/Recordings/AI Intelligence/Approvals, Team/Analytics/Notifications/Settings/Governance, and isolated Platform Super Admin console. | Verified (`typecheck`, `lint`, `vitest`, `next build`) |
+| **Web Frontend Phases A–G (`apps/web`)** | `f41db32` | Implemented Next.js 15 App Router + TypeScript + Tailwind v4 web application: `DESIGN_TOKEN.md` tokens, SaaSlu-inspired `AppShell` (`#477F99` sidebar, `#F5F5FA` canvas, `#FFFFFF` cards with `#8586AF` outlines), Lenis + GSAP with `prefers-reduced-motion`, Auth/Workspace Switcher/RBAC, Dashboard, CRM (Leads/Contacts/Accounts/Pipeline/Timeline/Tasks), Calls/Recordings/AI Intelligence/Approvals, Team/Analytics/Notifications/Settings/Governance, and isolated Platform Super Admin console. | Verified (`typecheck`, `lint`, `vitest`, `next build`) |
+| **Design Token Sync & Android Prep** | *(Docs/Local)* | Synced `docs/DESIGN_TOKEN.md` with every implemented `apps/web` colour, gradient, font (`Plus Jakarta Sans` + `JetBrains Mono`), spacing, shadow, and motion token; added Section 10 Jetpack Compose / Material 3 mapping for `apps/android`; analyzed 7 CallOS Android screenshots (`docs/images/*.jpeg`); verified local `apps/web` (`localhost:3000`) + `services/api` (`127.0.0.1:8000` SQLite) `/api/dev-auth` sign-in flow. | Verified locally |
+| **Android Plan & Phase A (`apps/android`)** | *(Pending push)* | Created `docs/implementation/ANDROID_IMPLEMENTATION_PLAN.md` (Phases A–F). Scaffolded `apps/android` multi-module Kotlin + Compose + Hilt project (`:app`, `:core:designsystem`, `:core:model`, `:core:network`), implemented `DESIGN_TOKEN.md` §10 theme/components and `ErrorEnvelope` + `X-Organization-Id` network layer, and updated `.gitignore`. | Verified (`:app:assembleDebug`, `:core:network:testDebugUnitTest`) |
+| **Android Phase B (`apps/android`)** | *(Pending push)* | Implemented `:core:auth` (`EncryptedSharedPreferences` Keystore storage, `SessionManager`, `TenantCacheCleaner`, `BackgroundWorkCanceller`, `401`/revocation wipe), synced `AuthMeDto` with `/api/v1/auth/me`, added `SupabaseAuthClient`, built `:feature:auth` (`SignInScreen`, `WorkspaceSwitcherScreen`), and wired the 5-tab Bottom Navigation shell (`Home`, `CRM`, `Calls`, `AI`, `More`) in `:app`. | Verified (`:app:assembleDebug`, `:core:auth:testDebugUnitTest`, `:core:network:testDebugUnitTest`) |
 
 ---
 
 ## Latest Verification Snapshot
+
+- **Android Phases A & B (`apps/android` on `E:\.gradle`):** `:app:assembleDebug`, `:core:auth:testDebugUnitTest` (`SessionManagerTest`), and `:core:network:testDebugUnitTest` (`ErrorEnvelopeAndHeadersTest`) passed (`BUILD SUCCESSFUL`).
 
 - **Postman / Newman (`python scripts/run_postman_tests.py`):** **63/63 requests, 84/84 assertions passed** (`0` failed).
 - **Pytest (`pytest -v`):** **33 passed, 1 skipped** locally on SQLite (`test_postgres_migrations_match_orm_and_rls_isolates_tenants` runs against live PostgreSQL 16 in GitHub Actions CI).
@@ -37,6 +42,6 @@
 
 ## Next Session Starting Point
 
-1. **Live Browser E2E & Visual QA:** Run `uvicorn` + `apps/web` together for Playwright E2E and high-resolution Dribbble visual comparison once Dribbble reference is accessible without CAPTCHA.
-2. **Android App (`apps/android`):** Begin native Android employee app once target device/OEM matrix is confirmed.
-3. **Live Staging Smoke Tests:** Execute external credential smoke tests listed in `technical-debth.md`.
+1. **Android App (`apps/android`) — Phase C:** Implement Employee Dashboard (`Home`: Teal gradient 2×2 KPI hero card, Quick Actions strip, My Tasks Due Today, Top Opportunities, Recent Calls) and CRM Tab (`Leads`, `Contacts`, `Deals`, `Tasks`) per `docs/implementation/ANDROID_IMPLEMENTATION_PLAN.md`.
+2. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL for full auth/CRM/upload).
+3. **Live Browser E2E & Worker Smoke Tests:** Start Docker Desktop (`postgres` + `redis`) + Celery worker to run end-to-end audio upload & Gemini AI processing tests (and external credential smoke tests in `technical-debth.md`).

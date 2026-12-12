@@ -1,6 +1,6 @@
 # DialNest Technical Debt, Deferred Scope & Open Items
 
-**Last Updated:** 2026-12-10  
+**Last Updated:** 2026-12-11  
 **Scope:** Tracks all intentionally deferred features, external credential smoke tests, and minor engineering cleanup items left after P0 backend completion.
 
 ---
@@ -10,7 +10,7 @@
 | Item | SRS / ADR Ref | Current State | Unblock / Next Action |
 |---|---|---|---|
 | **Web Frontend (`apps/web`)** | `ADR-004`, `WEB-001..012` | Implemented (Phases A–G) | `typecheck`, `lint`, `vitest`, and `next build` passing; live Playwright E2E against `uvicorn` and high-res Dribbble visual diff remain for staging/browser QA. |
-| **Android App (`apps/android`)** | `ADR-004`, `AND-001..012` | Deferred | Starts after Web frontend alignment and target Android device/OEM matrix confirmation. |
+| **Android App (`apps/android`)** | `ADR-004`, `AND-001..012` | Phase A Complete (Phases B–F Remaining) | `ANDROID_IMPLEMENTATION_PLAN.md` created; `:app`, `:core:designsystem`, `:core:model`, `:core:network` built & unit-tested. Next: Phase B (Keystore auth, Sign-In, Workspace Switcher, 5-tab Bottom Nav). |
 | **Live Cloud Telephony Connector** | `FR-CTI-001`, `FR-INT-001` | Blocked (Vendor TBD) | Generic signed HMAC webhook receiver (`POST /api/v1/integrations/telephony/{provider}/webhook`) and `integration_connections` enable/disable controls are built; specific vendor API connector (Exotel/Knowlarity/Ozonetel/Twilio) awaits vendor selection. |
 | **Push Notification Delivery** | `PUSH_PROVIDER=disabled` | Stubbed behind interface | Email (Brevo + Console) and SSE real-time streams are implemented; mobile/web push awaits Firebase/FCM or equivalent ₹0 provider approval. |
 | **CallOS P1/P2 Proposed Features** | `PROPOSED-CALL-007`, `PROPOSED-AI-008`, `PROPOSED-AN-004`, `PROPOSED-MOB-004`, `PROPOSED-INT-003` | Not Started | Pending explicit product-owner prioritization. |
@@ -35,3 +35,6 @@ All external adapters have clean interfaces and automated CI tests with mocks/lo
 2. **Local vs CI PostgreSQL Execution:** Local Windows `pytest` defaults to SQLite in-memory (fast, zero Docker dependency), while GitHub Actions CI executes `alembic upgrade head` and `test_postgres_migrations_and_rls.py` against `postgres:16-alpine`. Running `pytest` locally against Docker PostgreSQL (`infrastructure/docker/docker-compose.yml`) is optional if local Docker Desktop is started.
 3. **Postman Temp Audio Upload Path:** `tests/postman/DialNest.postman_collection.json` stores the last generated temp WAV path from `scripts/run_postman_tests.py` for automated Newman runs; if importing manually into Postman Desktop, re-select any local `.wav` file on the `Upload Binary WAV Audio` request.
 4. **Privacy Notice / Legal Copy (`FR-GOV-005`):** Retention rules, legal holds, and cascading deletion are enforced in backend, while final legal privacy notice copy requires qualified legal review before pilot launch.
+5. **Vercel Project Creation & Hosted API Dependency:** Vercel MCP `create_git_project` returned `403 forbidden` (`rasikakudale90`), so initial project import must be done via `https://vercel.com/new` (`Root Directory: apps/web`) or `npx vercel login`. For full sign-in, CRM, and uploads on Vercel preview URLs, `NEXT_PUBLIC_API_BASE_URL` must target a publicly reachable `services/api` deployment rather than `localhost:8000`.
+6. **Local Dev Artifacts:** `local_dialnest.db`, `sample_test_call.wav`, `.env`, and `apps/web/.env.local` (with `LOCAL_DEV_AUTH=true`) exist locally for testing without Docker Desktop; keep local `.env*`, `.db`, and test `.wav` files untracked.
+7. **Android Bundled Fonts & `C:\` Disk Space:** `apps/android/core/designsystem` currently uses system `SansSerif`/`Monospace` with `tnum` until `Plus Jakarta Sans` & `JetBrains Mono` `.ttf` files are bundled into `res/font/`. Also, `C:\` has `0 GB` free on the dev machine—keep `GRADLE_USER_HOME=E:\.gradle` and `TEMP`/`TMP=E:\.temp` for Android builds until `C:\` space is freed.
