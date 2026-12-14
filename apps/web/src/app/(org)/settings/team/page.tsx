@@ -84,12 +84,12 @@ export default function TeamAndRolesPage() {
         apiFetch<MemberRow[]>("/api/v1/memberships"),
         apiFetch<TeamRow[]>("/api/v1/teams").catch(() => []),
         apiFetch<RoleRow[]>("/api/v1/roles").catch(() => []),
-        apiFetch<InvitationRow[]>("/api/v1/invitations").catch(() => []),
+        apiFetch<InvitationRow[] | { items: InvitationRow[] }>("/api/v1/invitations").catch(() => []),
       ]);
       setMembers(m);
       setTeams(t);
       setRoles(r);
-      setInvitations(inv);
+      setInvitations(Array.isArray(inv) ? inv : inv.items ?? []);
       if (r[0] && !inviteRoleId) setInviteRoleId(r[0].id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load team data.");

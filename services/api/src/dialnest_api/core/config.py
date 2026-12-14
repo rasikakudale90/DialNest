@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # AI
     AI_PROVIDER: Literal["mock", "gemini"] = "mock"
     AI_API_KEY: str = ""
-    AI_MODEL: str = "gemini-2.5-flash"
+    AI_MODEL: str = "gemini-3.8-flash"
     AI_REQUEST_TIMEOUT_SECONDS: int = Field(default=60, ge=5, le=300)
     AI_MAX_AUDIO_MB: int = Field(default=50, ge=1, le=500)
     AI_MAX_AUDIO_SECONDS: int = Field(default=3600, ge=60, le=14400)

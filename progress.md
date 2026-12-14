@@ -1,6 +1,6 @@
 # DialNest Implementation Progress
 
-**Last Updated:** 2026-12-12  
+**Last Updated:** 2026-12-13  
 **Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
 **Current Milestone:** Backend, Web Frontend (`apps/web` Phases A–G), and Android Employee App (`apps/android` Phases A–F) Complete & Verified!
 
@@ -28,8 +28,8 @@
 | **Android Phase B (`apps/android`)** | `7ba31fa` | Implemented `:core:auth` (`EncryptedSharedPreferences` Keystore storage, `SessionManager`, `TenantCacheCleaner`, `BackgroundWorkCanceller`, `401`/revocation wipe), synced `AuthMeDto` with `/api/v1/auth/me`, added `SupabaseAuthClient`, built `:feature:auth` (`SignInScreen`, `WorkspaceSwitcherScreen`), and wired the 5-tab Bottom Navigation shell (`Home`, `CRM`, `Calls`, `AI`, `More`) in `:app`. | Verified (`:app:assembleDebug`, `:core:auth:testDebugUnitTest`, `:core:network:testDebugUnitTest`) |
 | **Android Phase C (`apps/android`)** | *(Pending push)* | Added Phase C CRM/analytics/calls DTOs & Retrofit endpoints, INR/duration formatters, `:feature:dashboard` (`Home` with 2×2 teal KPI hero card, Quick Actions, Tasks Due, Top Opportunities, Recent Calls), `:feature:crm` (`Leads`, `Contacts`, `Deals` stage picker, `Tasks`, Unified Timeline & Activity Logger), and wired both into `:app`. | Verified (`:app:assembleDebug`, `:feature:dashboard:testDebugUnitTest`, `:feature:crm:testDebugUnitTest`) |
 | **Android Phase D (`apps/android`)** | *(Pending push)* | Implemented `:core:database` (Room `UploadJobEntity` + `UploadJobDao` + `TenantCacheCleaner`), Phase D recording/upload/playback DTOs & endpoints, `:feature:calls` (honest SAF audio import, `AudioImportValidator`, `RecordingUploadExecutor`/`RecordingUploadWorker`, Log Call, Media3 ExoPlayer playback with speed/scrubber), and wired `CallsRoute` into `:app`. | Verified (`:app:assembleDebug`, `:feature:calls:testDebugUnitTest`) |
-| **Android Phase E (`apps/android`)** | *(Pending push)* | Added Phase E AI/notifications/team DTOs & endpoints, `:feature:ai` (AI Transcribe Queue, Retry, permission-gated Approvals, Recording Intelligence with Media3 evidence-audio jump & inline segment/insight corrections), `:feature:more` (Profile, Notifications, permission-gated Team, My Analytics, Device Recording Help, Log Out), and wired both into `:app`. | Verified (`:app:assembleDebug`, `:feature:ai:testDebugUnitTest`, `:feature:more:testDebugUnitTest`) |
-| **Android Phase F (`apps/android`)** | *(Pending push)* | Accessibility & reduced-motion audit (`48.dp` `MinTouchTarget`, `DialNestMotion.isReducedMotionEnabled`), full `:app:lintDebug` + `testDebugUnitTest` across all 12 modules, and `docs/implementation/ANDROID_VERIFICATION_MATRIX.md` (`AND-001..012`). | Verified (`:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest`) |
+| **Android Phases C–F (`apps/android`)** | `219ad11` | Implemented `:core:database` (Room upload queue), `:feature:dashboard`, `:feature:crm`, `:feature:calls` (SAF import, WorkManager upload, Media3), `:feature:ai` (queue, intelligence, human corrections), `:feature:more` (notifications, team, analytics, logout), accessibility/reduced-motion pass, and `ANDROID_VERIFICATION_MATRIX.md`. | Verified (`:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest`) |
+| **Live Web + Gemini Marathi Audio E2E** | *(Uncommitted local fixes)* | Verified live `apps/web` + `services/api` + Celery worker + Docker Redis with `AI_PROVIDER=gemini` (`gemini-3.1-flash-lite`) on real Marathi+English `.mp4` audio (~20s completion, transcript, AI approvals -> CRM tasks). Fixed `.mp4` (`video/mp4`) upload in `calls/page.tsx`, `invitations` `{ items }` unwrapping in `settings/team/page.tsx`, and `GeneratedSegment.confidence` default in `ai_provider.py`. | Verified live in browser |
 
 ---
 
@@ -46,6 +46,7 @@
 
 ## Next Session Starting Point
 
-1. **Commit & Push Android Phases C–F:** Commit `apps/android/`, `docs/implementation/ANDROID_VERIFICATION_MATRIX.md`, `progress.md`, and `REPO_MEMORY.md` to `main`.
-2. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL for full auth/CRM/upload).
-3. **Live Browser / Emulator E2E & Worker Smoke Tests:** Start Docker Desktop (`postgres` + `redis`) + Celery worker + `uvicorn` to run end-to-end audio upload & Gemini AI processing tests (and external credential smoke tests in `technical-debth.md`).
+1. **Commit & Push Live QA Fixes:** Commit the uncommitted fixes (`apps/web/src/app/(org)/calls/page.tsx`, `apps/web/src/app/(org)/settings/team/page.tsx`, `services/api/src/dialnest_api/infrastructure/ai_provider.py`, `services/api/src/dialnest_api/core/config.py`, `.env.example`, `progress.md`, `technical-debth.md`, `docs/implementation/REPO_MEMORY.md`).
+2. **Android Live Device QA & Polish:** Run the Android APK on an emulator/device (`10.0.2.2:8000`) with real SAF audio picking & Media3 playback, bundle `Plus Jakarta Sans`/`JetBrains Mono` `.ttf` fonts, and configure release signing/URLs (`technical-debth.md`).
+3. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL).
+4. **Remaining Staging Smoke Tests:** Supabase JWKS, S3/Supabase private storage, and Brevo transactional email (`technical-debth.md` §2).

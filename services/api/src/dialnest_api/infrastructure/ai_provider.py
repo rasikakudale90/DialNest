@@ -25,7 +25,7 @@ class GeneratedSegment(BaseModel):
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
     text: str
-    confidence: float = Field(ge=0.0, le=1.0)
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
     is_uncertain: bool = False
 
 
@@ -177,10 +177,17 @@ class MockAiProviderAdapter:
 
 _GEMINI_PROMPT = (
     "You are DialNest Call Intelligence. Transcribe the audio accurately into speaker-diarized "
-    "segments (agent, customer, unknown) with start_ms and end_ms. Extract structured insights "
-    "strictly grounded in the audio. NEVER fabricate dates, amounts, or commitments. If unknown, "
-    "mark claim_kind='unknown' and confidence_label='insufficient_evidence'. Return JSON matching "
-    "keys: language_code, segments, insights, proposed_actions."
+    "segments (speaker_label: 'agent' | 'customer' | 'unknown', start_ms: int, end_ms: int, "
+    "text: str, confidence: float 0..1, is_uncertain: bool). Extract structured insights "
+    "(insight_type: str, content_text: str, "
+    "claim_kind: 'extracted'|'inferred'|'recommended'|'unknown', "
+    "confidence_label: 'high'|'medium'|'low'|'insufficient_evidence', "
+    "confidence_score: float 0..1, evidence_segment_indices: list[int]) and proposed_actions "
+    "(action_class: 'crm_update'|'internal_draft'|'external_message', "
+    "action_type: 'create_task'|'update_disposition'|'draft_followup', payload: dict, "
+    "confidence_label, confidence_score, evidence_segment_indices) strictly grounded in the audio. "
+    "NEVER fabricate dates, amounts, or commitments. Return JSON with keys: "
+    "language_code, segments, insights, proposed_actions."
 )
 
 
@@ -238,23 +245,22 @@ class GeminiAiProviderAdapter:
         try:
             text_blob = data["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(text_blob)
-        except (KeyError, IndexError, json.JSONDecodeError) as exc:
-            raise RetryableAiProviderError("Malformed JSON returned by Gemini.") from exc
-
-        usage = data.get("usageMetadata", {})
-        return AiAnalysisOutput(
-            provider="gemini",
-            model_id=self._model,
-            prompt_version=prompt_version,
-            language_code=str(parsed.get("language_code", "en-IN")),
-            segments=[GeneratedSegment(**s) for s in parsed.get("segments", [])],
-            insights=[GeneratedInsight(**i) for i in parsed.get("insights", [])],
-            proposed_actions=[
-                GeneratedProposedAction(**a) for a in parsed.get("proposed_actions", [])
-            ],
-            input_tokens=int(usage.get("promptTokenCount", 0)),
-            output_tokens=int(usage.get("candidatesTokenCount", 0)),
-        )
+            usage = data.get("usageMetadata", {})
+            return AiAnalysisOutput(
+                provider="gemini",
+                model_id=self._model,
+                prompt_version=prompt_version,
+                language_code=str(parsed.get("language_code", "en-IN")),
+                segments=[GeneratedSegment(**s) for s in parsed.get("segments", [])],
+                insights=[GeneratedInsight(**i) for i in parsed.get("insights", [])],
+                proposed_actions=[
+                    GeneratedProposedAction(**a) for a in parsed.get("proposed_actions", [])
+                ],
+                input_tokens=int(usage.get("promptTokenCount", 0)),
+                output_tokens=int(usage.get("candidatesTokenCount", 0)),
+            )
+        except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise RetryableAiProviderError(f"Malformed JSON returned by Gemini: {exc}") from exc
 
 
 def build_ai_provider(settings: Settings) -> AiProviderAdapter:

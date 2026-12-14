@@ -145,6 +145,15 @@ export default function CallsPage() {
     if (!selectedFile) return;
     setUploading(true);
     try {
+      const normalizedMime =
+        selectedFile.type === "video/mp4"
+          ? "audio/mp4"
+          : selectedFile.type ||
+            (selectedFile.name.toLowerCase().endsWith(".mp4") ||
+            selectedFile.name.toLowerCase().endsWith(".m4a")
+              ? "audio/mp4"
+              : "audio/wav");
+
       const init = await apiFetch<{ recording_id: string; upload_url: string }>(
         "/api/v1/recordings/upload-sessions",
         {
@@ -152,7 +161,7 @@ export default function CallsPage() {
           idempotencyKey: `web-${Date.now()}-${selectedFile.name}`,
           body: {
             filename: selectedFile.name,
-            mime_type: selectedFile.type || "audio/wav",
+            mime_type: normalizedMime,
             declared_bytes: selectedFile.size,
             source: "manual_import",
             call_id: uploadCallId.trim() || undefined,
@@ -485,12 +494,12 @@ export default function CallsPage() {
               htmlFor="audio-file-input"
               className="block text-[12px] font-medium text-[var(--dn-color-text-strong)]"
             >
-              Audio file (.wav, .mp3, .m4a, .ogg — max 50 MB)
+              Audio file (.wav, .mp3, .m4a, .mp4, .ogg — max 50 MB)
             </label>
             <input
               id="audio-file-input"
               type="file"
-              accept="audio/*"
+              accept="audio/*,.mp4,.m4a,.wav,.mp3,.ogg,.webm,.amr"
               required
               onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
               className="mt-2 block w-full text-[12.5px] text-[var(--dn-color-text-primary)]"

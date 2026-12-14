@@ -18,6 +18,7 @@ def test_local_settings_validate_cleanly() -> None:
 
 def test_production_rejects_local_shortcuts_and_missing_secrets() -> None:
     cfg = Settings(
+        _env_file=None,
         APP_ENV="production",
         DATABASE_URL="postgresql+psycopg://dialnest:dialnest_local_only@localhost:5432/dialnest",
         AUTH_ALLOW_LOCAL_HS256=True,
