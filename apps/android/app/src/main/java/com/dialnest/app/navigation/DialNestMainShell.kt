@@ -105,6 +105,7 @@ fun DialNestRoot(
                 onBearerTokenChanged = viewModel::onBearerTokenChanged,
                 onToggleTokenSection = viewModel::toggleTokenSection,
                 onSignInWithPassword = viewModel::signInWithPassword,
+                onSignInWithLocalDevEmail = viewModel::signInWithLocalDevEmail,
                 onSignInWithToken = viewModel::signInWithBearerToken,
             )
         }

@@ -65,3 +65,14 @@ data class OrganizationSummaryDto(
     val timezone: String? = null,
     @SerialName("country_code") val countryCode: String? = null,
 )
+
+@Serializable
+data class DevTokenRequest(
+    val email: String,
+)
+
+@Serializable
+data class DevTokenResponse(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("token_type") val tokenType: String = "bearer",
+)

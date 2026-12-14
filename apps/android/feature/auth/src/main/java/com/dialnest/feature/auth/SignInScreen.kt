@@ -60,6 +60,7 @@ fun SignInScreen(
     onBearerTokenChanged: (String) -> Unit,
     onToggleTokenSection: () -> Unit,
     onSignInWithPassword: () -> Unit,
+    onSignInWithLocalDevEmail: () -> Unit,
     onSignInWithToken: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -198,7 +199,63 @@ fun SignInScreen(
             }
         }
 
-        AnimatedVisibility(visible = uiState.showTokenSection || !uiState.isSupabaseConfigured) {
+        if (uiState.isDebugBuild && !uiState.isSupabaseConfigured) {
+            DialNestCard {
+                Text(
+                    text = "Work Email Sign-In",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(DialNestDimens.Space1))
+                Text(
+                    text = "Local dev mode: sign in with your workspace email.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(DialNestDimens.Space3))
+
+                OutlinedTextField(
+                    value = uiState.email,
+                    onValueChange = onEmailChanged,
+                    label = { Text("Work email") },
+                    singleLine = true,
+                    enabled = !uiState.isSubmitting,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onSignInWithLocalDevEmail() }),
+                    shape = RoundedCornerShape(DialNestDimens.RadiusControl),
+                    colors = dialNestFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(DialNestDimens.Space4))
+
+                DialNestPrimaryButton(
+                    text = "Sign In",
+                    onClick = onSignInWithLocalDevEmail,
+                    loading = uiState.isSubmitting,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            TextButton(
+                onClick = onToggleTokenSection,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(
+                    text = if (uiState.showTokenSection) {
+                        "Hide Bearer token sign-in"
+                    } else {
+                        "Sign in with Bearer JWT token"
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(color = DialNestColors.TextSecondary),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = uiState.showTokenSection || (!uiState.isSupabaseConfigured && !uiState.isDebugBuild),
+        ) {
             DialNestCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

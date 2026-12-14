@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dialnest.core.auth.SessionManager
 import com.dialnest.core.auth.SessionState
+import com.dialnest.core.model.DevTokenRequest
+import com.dialnest.core.network.DialNestApiService
+import com.dialnest.core.network.ErrorEnvelopeParser
 import com.dialnest.core.network.SupabaseAuthClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,8 @@ data class AuthUiState(
 class AuthViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val supabaseAuthClient: SupabaseAuthClient,
+    private val apiService: DialNestApiService,
+    private val errorEnvelopeParser: ErrorEnvelopeParser,
     @Named("isDebug") isDebugBuild: Boolean,
 ) : ViewModel() {
 
@@ -38,7 +43,7 @@ class AuthViewModel @Inject constructor(
         AuthUiState(
             isSupabaseConfigured = supabaseAuthClient.isConfigured,
             isDebugBuild = isDebugBuild,
-            showTokenSection = !supabaseAuthClient.isConfigured,
+            showTokenSection = !supabaseAuthClient.isConfigured && !isDebugBuild,
         ),
     )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -95,6 +100,37 @@ class AuthViewModel @Inject constructor(
                     }
                 },
             )
+        }
+    }
+
+    fun signInWithLocalDevEmail() {
+        val email = _uiState.value.email.trim()
+        if (!email.contains("@") || email.length < 4) {
+            _uiState.update { it.copy(errorMessage = "Please enter a valid work email.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val res = apiService.requestDevToken(DevTokenRequest(email))
+                val sessionResult = sessionManager.signInWithToken(res.accessToken)
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = sessionResult.exceptionOrNull()?.message,
+                    )
+                }
+            } catch (t: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = errorEnvelopeParser.parse(t)?.message
+                            ?: t.message
+                            ?: "Authentication failed.",
+                    )
+                }
+            }
         }
     }
 

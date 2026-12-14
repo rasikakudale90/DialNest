@@ -18,6 +18,8 @@ import com.dialnest.core.model.CreateCallResponse
 import com.dialnest.core.model.CreateContactRequest
 import com.dialnest.core.model.CreateLeadRequest
 import com.dialnest.core.model.CreateTaskRequest
+import com.dialnest.core.model.DevTokenRequest
+import com.dialnest.core.model.DevTokenResponse
 import com.dialnest.core.model.FinalizeUploadRequest
 import com.dialnest.core.model.FinalizeUploadResponse
 import com.dialnest.core.model.HealthStatusDto
@@ -57,6 +59,9 @@ interface DialNestApiService {
 
     @GET("api/v1/auth/me")
     suspend fun getAuthMe(): AuthMeDto
+
+    @POST("api/v1/auth/dev-token")
+    suspend fun requestDevToken(@Body request: DevTokenRequest): DevTokenResponse
 
     @GET("api/v1/organizations/mine")
     suspend fun getMyOrganizations(): List<OrganizationSummaryDto>

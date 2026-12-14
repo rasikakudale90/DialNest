@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header
+import jwt
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dialnest_api.application.auth_dependencies import (
@@ -15,6 +19,8 @@ from dialnest_api.application.auth_dependencies import (
     get_tenant_context,
 )
 from dialnest_api.application.organizations_service import list_user_organizations
+from dialnest_api.core.config import Settings, get_settings
+from dialnest_api.infrastructure.models import User
 
 router = APIRouter(prefix="/auth", tags=["Identity & Session"])
 
@@ -64,3 +70,41 @@ def get_me(
         ],
         "active_context": active_ctx,
     }
+
+
+class DevTokenRequest(BaseModel):
+    email: str = Field(min_length=4, max_length=320)
+
+
+@router.post("/dev-token")
+def issue_local_dev_token(
+    payload: DevTokenRequest,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, str]:
+    """Issue a short-lived HS256 JWT for local development only."""
+    if settings.APP_ENV != "local" or not settings.AUTH_ALLOW_LOCAL_HS256:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    email = payload.email.strip().lower()
+    user = session.scalar(select(User).where(User.email == email))
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No active local user found for that email.",
+        )
+
+    now = int(time.time())
+    token = jwt.encode(
+        {
+            "sub": user.auth_subject,
+            "email": user.email,
+            "iss": settings.AUTH_ISSUER_URL,
+            "aud": settings.AUTH_JWT_AUDIENCE,
+            "iat": now,
+            "exp": now + 86400,
+        },
+        settings.AUTH_JWT_SECRET,
+        algorithm="HS256",
+    )
+    return {"access_token": token, "token_type": "bearer"}
