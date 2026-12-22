@@ -1,6 +1,6 @@
 # DialNest Implementation Progress
 
-**Last Updated:** 2026-12-13  
+**Last Updated:** 2026-12-22  
 **Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
 **Current Milestone:** Backend, Web Frontend (`apps/web` Phases A–G), and Android Employee App (`apps/android` Phases A–F) Complete & Verified!
 
@@ -30,7 +30,8 @@
 | **Android Phase D (`apps/android`)** | *(Pending push)* | Implemented `:core:database` (Room `UploadJobEntity` + `UploadJobDao` + `TenantCacheCleaner`), Phase D recording/upload/playback DTOs & endpoints, `:feature:calls` (honest SAF audio import, `AudioImportValidator`, `RecordingUploadExecutor`/`RecordingUploadWorker`, Log Call, Media3 ExoPlayer playback with speed/scrubber), and wired `CallsRoute` into `:app`. | Verified (`:app:assembleDebug`, `:feature:calls:testDebugUnitTest`) |
 | **Android Phases C–F (`apps/android`)** | `219ad11` | Implemented `:core:database` (Room upload queue), `:feature:dashboard`, `:feature:crm`, `:feature:calls` (SAF import, WorkManager upload, Media3), `:feature:ai` (queue, intelligence, human corrections), `:feature:more` (notifications, team, analytics, logout), accessibility/reduced-motion pass, and `ANDROID_VERIFICATION_MATRIX.md`. | Verified (`:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest`) |
 | **Live Web + Gemini Marathi Audio E2E** | `fbf087b` | Verified live `apps/web` + `services/api` + Celery worker + Docker Redis with `AI_PROVIDER=gemini` (`gemini-3.1-flash-lite`) on real Marathi+English `.mp4` audio (~20s completion, transcript, AI approvals -> CRM tasks). Fixed `.mp4` (`video/mp4`) upload in `calls/page.tsx`, `invitations` `{ items }` unwrapping in `settings/team/page.tsx`, `GeneratedSegment.confidence` default in `ai_provider.py`, and `_env_file=None` in `test_config.py`. | Verified live in browser |
-| **Android Fonts & Live Emulator QA** | *(Pending commit)* | Bundled **Plus Jakarta Sans** and **JetBrains Mono** `.ttf` fonts into `core/designsystem/res/font/` and wired into `DialNestTheme.kt` (`:app:assembleDebug` + `testDebugUnitTest` passing). Verified `Pixel_6` emulator live against SQLite `services/api`: Bearer JWT sign-in, all 5 tabs (`Home`, `CRM`, `Calls`, `AI`, `More`), `AI Intelligence` Marathi+English transcript/insights + `playback-url` `200 OK`, and 401 expiry session wipe. | Verified on `Pixel_6` emulator |
+| **Android Fonts & Live Emulator QA** | `bceb52f` | Bundled **Plus Jakarta Sans** and **JetBrains Mono** `.ttf` fonts into `core/designsystem/res/font/` and wired into `DialNestTheme.kt` (`:app:assembleDebug` + `testDebugUnitTest` passing). Verified `Pixel_6` emulator live against SQLite `services/api`: Bearer JWT sign-in, all 5 tabs (`Home`, `CRM`, `Calls`, `AI`, `More`), `AI Intelligence` Marathi+English transcript/insights + `playback-url` `200 OK`, and 401 expiry session wipe. | Verified on `Pixel_6` emulator |
+| **Android Local-Dev Email Sign-In & USB Phone QA** | `6855d79` | Added `local`-only `POST /api/v1/auth/dev-token` (`404` outside `APP_ENV=local` + `AUTH_ALLOW_LOCAL_HS256=True`; `test_dev_token.py` passing) and **Work Email Sign-In** in Android debug builds (`SignInScreen.kt`, `AuthViewModel.kt`, `DialNestApiService.kt`, `ApiModels.kt`, `DialNestMainShell.kt`). Verified USB install & live sign-in on physical `CPH2643` (`BE4DOBD6LBEEBMLJ`), and built Wi-Fi LAN APK (`http://192.168.1.28:8001`). | Verified (`test_dev_token.py`, `:app:assembleDebug`, USB `CPH2643`) |
 
 ---
 
@@ -47,6 +48,7 @@
 
 ## Next Session Starting Point
 
-1. **Android SAF Upload & Release Signing:** Test real SAF audio import + WorkManager upload + Media3 playback on a physical device (or clean AVD without Google Play onboarding), and configure release signing/hosted URLs for `assembleRelease` (`technical-debth.md`).
-2. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL).
-3. **Remaining Staging Smoke Tests:** Supabase JWKS, S3/Supabase private storage, and Brevo transactional email (`technical-debth.md` §2).
+1. **Install & Test Wi-Fi LAN APK on `CPH2643`:** Start local SQLite API (`uvicorn dialnest_api.main:app --host 0.0.0.0 --port 8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db`), plug in `CPH2643` (`BE4DOBD6LBEEBMLJ`), install `apps/android/app/build/outputs/apk/debug/app-debug.apk` (`http://192.168.1.28:8001`), and test **Work Email Sign-In** (`rasikakudale90@gmail.com`) + physical-device SAF audio import/upload + Media3 playback.
+2. **Android Release Signing & APK Size Optimization:** Add `isShrinkResources = true` in `release`, optionally trim `material-icons-extended` if smaller debug APKs are desired, and configure release keystore/hosted URLs for `assembleRelease` (`technical-debth.md`).
+3. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL).
+4. **Remaining Staging Smoke Tests:** Supabase JWKS, S3/Supabase private storage, and Brevo transactional email (`technical-debth.md` §2).

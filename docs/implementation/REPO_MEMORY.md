@@ -1,7 +1,7 @@
 # DialNest Repository Memory (Session Handoff)
 
-**Last Synced Commit:** `fbf087b` (`main` at `https://github.com/rasikakudale90/DialNest.git`)  
-**Last Updated:** 2026-12-14  
+**Last Synced Commit:** `6855d79` (`main` at `https://github.com/rasikakudale90/DialNest.git`)  
+**Last Updated:** 2026-12-22  
 **Owner Addressing Rule (`AGENTS_DialNest.md §8`):** Always address the user as **`Rasika Babe`** in every reply.
 
 ---
@@ -22,7 +22,12 @@
   - Windows hosts a pre-existing `postgresql-x64-16` service on `127.0.0.1:5432` (so Docker `postgres` on `5432` is shadowed unless mapped to another port); local live testing works cleanly using `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db` + Docker `redis:7-alpine` (`127.0.0.1:6379`).
   - Celery `5.7.0` (`kombu`) on Windows requires `--pool=solo`, running `celery beat` as a separate process (no `-B`), and `redis>=6.1.0` installed in `.venv` (`8.2.0` installed).
   - `gemini-2.5-flash` was deprecated Dec 1, 2026 (`404`); live Marathi + English `.mp4` audio transcription was verified end-to-end with `AI_PROVIDER=gemini`, `AI_MODEL=gemini-3.1-flash-lite`, and `AI_REQUEST_TIMEOUT_SECONDS=120` (~20s completion).
-  - Uncommitted local fixes from live QA: `apps/web/src/app/(org)/calls/page.tsx` (`.mp4` `video/mp4` -> `audio/mp4` normalization & file-picker `accept`), `apps/web/src/app/(org)/settings/team/page.tsx` (`GET /api/v1/invitations` `{ items }` unwrapping), `services/api/src/dialnest_api/infrastructure/ai_provider.py` (`GeneratedSegment.confidence` default + explicit prompt schema), `services/api/src/dialnest_api/core/config.py`, and `.env.example` (`AI_MODEL`).
+  - Uncommitted local fixes from live QA: *(Committed & pushed in `fbf087b`)* `apps/web/src/app/(org)/calls/page.tsx`, `apps/web/src/app/(org)/settings/team/page.tsx`, `services/api/src/dialnest_api/infrastructure/ai_provider.py`, `services/api/src/dialnest_api/core/config.py`, and `.env.example`.
+  - **Android Local-Dev Email Sign-In & Physical Device Notes (`6855d79`, Verified 2026-12-14):**
+    - Added `local`-only `POST /api/v1/auth/dev-token` (`transport/v1/auth.py`, returns `404` when `APP_ENV != "local"` or `AUTH_ALLOW_LOCAL_HS256=False`, verified in `services/api/tests/test_dev_token.py`).
+    - Android debug builds without Supabase configured (`!isSupabaseConfigured && isDebugBuild`) now show **Work Email Sign-In** upfront (`SignInScreen.kt`, `AuthViewModel.kt`, `DialNestApiService.kt`, `ApiModels.kt`, `DialNestMainShell.kt`) with **Bearer JWT Sign-In** under the toggle.
+    - Physical device `CPH2643` (`BE4DOBD6LBEEBMLJ`) verified signed in via USB (`adb reverse tcp:8001 tcp:8001`), and note that `adb reverse` drops whenever `adb` restarts between commands — for untethered/reliable local phone testing, run `uvicorn` on `0.0.0.0:8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db` and build with `DIALNEST_API_BASE_URL=http://<PC_LAN_IP>:8001` (last built for `http://192.168.1.28:8001` at `apps/android/app/build/outputs/apk/debug/app-debug.apk`).
+    - On `apps/android`, **Plus Jakarta Sans** & **JetBrains Mono** `.ttf` fonts are bundled in `core/designsystem/src/main/res/font/` (`bceb52f`). Debug APK is ~23.76 MB (`20.89 MB` `classes*.dex` due to unminified `material-icons-extended` + Compose in debug; release uses `isMinifyEnabled = true`).
   - `pytest` and `uvicorn` asyncio loops hang inside the Windows standard sandbox (`_fallback_socketpair` restriction); run `pytest`, `scripts/run_postman_tests.py`, and user-facing local servers (`uvicorn`, `next dev`) outside sandbox (`BypassSandbox: true`).
   - Local dev without Docker Desktop: `services/api` runs cleanly on `127.0.0.1:8000` using `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db`, and `apps/web` runs on `localhost:3000` with `LOCAL_DEV_AUTH=true` + matching `AUTH_JWT_SECRET` in `apps/web/.env.local`. (Async Gemini AI worker requires Docker Redis + Celery.)
   - Vercel plugin is installed & authenticated (`rasikakudale90`, `team_Eze7Tnxm9pSRqJ5HFXmumEDc`), though `create_git_project` returned `403 forbidden` via MCP; initial project import should be done via `https://vercel.com/new` (`Root Directory: apps/web`) or `npx vercel login`.
