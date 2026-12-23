@@ -57,6 +57,18 @@ class CrmViewModelTest {
                     path == "/api/v1/crm/activities" && request.method == "POST" -> MockResponse().setResponseCode(201).setBody(
                         """{"id":"ev-2","activity_type":"note","summary":"Sent quote","occurred_at":"2026-12-12T10:05:00Z"}""",
                     )
+                    path == "/api/v1/crm/leads/l-1" && request.method == "PATCH" -> {
+                        val body = request.body.readUtf8()
+                        if (body.contains("\"is_archived\":true")) {
+                            MockResponse().setResponseCode(200).setBody(
+                                """{"id":"l-1","organization_id":"org-1","title":"Acme CRM","full_name":"Riya Sharma","disposition":"Interested","is_archived":true,"version":2}""",
+                            )
+                        } else {
+                            MockResponse().setResponseCode(200).setBody(
+                                """{"id":"l-1","organization_id":"org-1","title":"Acme Pro","full_name":"Riya S.","disposition":"Interested","version":2}""",
+                            )
+                        }
+                    }
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -94,5 +106,31 @@ class CrmViewModelTest {
         viewModel.logActivity("Sent quote", "note")
         val afterLog = viewModel.uiState.first { !it.isSubmitting && !it.isTimelineLoading }
         assertFalse(afterLog.isSubmitting)
+    }
+
+    @Test
+    fun `updateLead validates required fields and patches lead`() = runTest {
+        viewModel.refreshAll()
+        val lead = viewModel.uiState.first { !it.isLoading }.leads.first()
+
+        viewModel.updateLead(lead, "", "Riya Sharma", null, null)
+        val invalidState = viewModel.uiState.first()
+        assertEquals("Lead title and full name are required.", invalidState.errorMessage)
+
+        viewModel.updateLead(lead, "Acme Pro", "Riya S.", "+919876543210", "riya@acme.in")
+        val afterUpdate = viewModel.uiState.first { !it.isSubmitting && !it.isLoading }
+        assertFalse(afterUpdate.isSubmitting)
+        assertEquals(null, afterUpdate.errorMessage)
+    }
+
+    @Test
+    fun `deleteLead archives lead via patch`() = runTest {
+        viewModel.refreshAll()
+        val lead = viewModel.uiState.first { !it.isLoading }.leads.first()
+
+        viewModel.deleteLead(lead)
+        val afterDelete = viewModel.uiState.first { !it.isSubmitting && !it.isLoading }
+        assertFalse(afterDelete.isSubmitting)
+        assertEquals(null, afterDelete.errorMessage)
     }
 }

@@ -1,6 +1,6 @@
 # DialNest Technical Debt, Deferred Scope & Open Items
 
-**Last Updated:** 2026-12-22  
+**Last Updated:** 2026-12-23  
 **Scope:** Tracks all intentionally deferred features, external credential smoke tests, and minor engineering cleanup items left after P0 backend completion.
 
 ---
@@ -10,7 +10,7 @@
 | Item | SRS / ADR Ref | Current State | Unblock / Next Action |
 |---|---|---|---|
 | **Web Frontend (`apps/web`)** | `ADR-004`, `WEB-001..012` | Implemented (Phases A–G) | `typecheck`, `lint`, `vitest`, and `next build` passing; live Playwright E2E against `uvicorn` and high-res Dribbble visual diff remain for staging/browser QA. |
-| **Android App (`apps/android`)** | `ADR-004`, `AND-001..012` | Phases A–F Complete + Fonts Bundled + Local-Dev Email Sign-In (`6855d79`; `:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest` passing; `Pixel_6` emulator & `CPH2643` USB sign-in verified) | Remaining: install Wi-Fi LAN APK (`192.168.1.28:8001`) on `CPH2643`, test physical-device SAF audio import/upload + Media3 playback E2E, and configure release signing/hosted URLs (`assembleRelease`). |
+| **Android App (`apps/android`)** | `ADR-004`, `AND-001..012` | Phases A–F Complete + Fonts Bundled + Local-Dev Email Sign-In (`6855d79`) + Edit/Delete Lead + Concept A ("DN") Adaptive Icon (`:app:assembleDebug`, `:app:lintDebug`, `:feature:crm:testDebugUnitTest` passing; `Pixel_6` emulator E2E & `CPH2643` USB sign-in verified) | Remaining: install updated Wi-Fi LAN APK (`http://10.82.84.95:8001`, or current LAN IP) on `CPH2643`, verify Edit/Delete Lead + SAF audio import/upload + Media3 playback E2E, commit/push pending changes, and configure release signing/hosted URLs (`assembleRelease`). |
 | **Live Cloud Telephony Connector** | `FR-CTI-001`, `FR-INT-001` | Blocked (Vendor TBD) | Generic signed HMAC webhook receiver (`POST /api/v1/integrations/telephony/{provider}/webhook`) and `integration_connections` enable/disable controls are built; specific vendor API connector (Exotel/Knowlarity/Ozonetel/Twilio) awaits vendor selection. |
 | **Push Notification Delivery** | `PUSH_PROVIDER=disabled` | Stubbed behind interface | Email (Brevo + Console) and SSE real-time streams are implemented; mobile/web push awaits Firebase/FCM or equivalent ₹0 provider approval. |
 | **CallOS P1/P2 Proposed Features** | `PROPOSED-CALL-007`, `PROPOSED-AI-008`, `PROPOSED-AN-004`, `PROPOSED-MOB-004`, `PROPOSED-INT-003` | Not Started | Pending explicit product-owner prioritization. |

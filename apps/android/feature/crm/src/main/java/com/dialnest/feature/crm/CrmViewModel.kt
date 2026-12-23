@@ -167,6 +167,53 @@ class CrmViewModel @Inject constructor(
         }
     }
 
+    fun updateLead(lead: LeadDto, title: String, fullName: String, phone: String?, email: String?) {
+        if (title.isBlank() || fullName.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Lead title and full name are required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            runCatching {
+                apiService.updateLead(
+                    leadId = lead.id,
+                    request = UpdateLeadRequest(
+                        expectedVersion = lead.version,
+                        title = title.trim(),
+                        fullName = fullName.trim(),
+                        phone = phone?.trim()?.takeIf { it.isNotEmpty() },
+                        email = email?.trim()?.takeIf { it.isNotEmpty() },
+                    ),
+                )
+            }.onSuccess {
+                _uiState.update { it.copy(isSubmitting = false) }
+                refreshAll()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = formatError(err)) }
+            }
+        }
+    }
+
+    fun deleteLead(lead: LeadDto) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            runCatching {
+                apiService.updateLead(
+                    leadId = lead.id,
+                    request = UpdateLeadRequest(
+                        expectedVersion = lead.version,
+                        isArchived = true,
+                    ),
+                )
+            }.onSuccess {
+                _uiState.update { it.copy(isSubmitting = false) }
+                refreshAll()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = formatError(err)) }
+            }
+        }
+    }
+
     fun convertLead(lead: LeadDto, createDeal: Boolean = true) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }

@@ -1,7 +1,7 @@
 # DialNest Repository Memory (Session Handoff)
 
 **Last Synced Commit:** `6855d79` (`main` at `https://github.com/rasikakudale90/DialNest.git`)  
-**Last Updated:** 2026-12-22  
+**Last Updated:** 2026-12-23  
 **Owner Addressing Rule (`AGENTS_DialNest.md §8`):** Always address the user as **`Rasika Babe`** in every reply.
 
 ---
@@ -26,7 +26,12 @@
   - **Android Local-Dev Email Sign-In & Physical Device Notes (`6855d79`, Verified 2026-12-14):**
     - Added `local`-only `POST /api/v1/auth/dev-token` (`transport/v1/auth.py`, returns `404` when `APP_ENV != "local"` or `AUTH_ALLOW_LOCAL_HS256=False`, verified in `services/api/tests/test_dev_token.py`).
     - Android debug builds without Supabase configured (`!isSupabaseConfigured && isDebugBuild`) now show **Work Email Sign-In** upfront (`SignInScreen.kt`, `AuthViewModel.kt`, `DialNestApiService.kt`, `ApiModels.kt`, `DialNestMainShell.kt`) with **Bearer JWT Sign-In** under the toggle.
-    - Physical device `CPH2643` (`BE4DOBD6LBEEBMLJ`) verified signed in via USB (`adb reverse tcp:8001 tcp:8001`), and note that `adb reverse` drops whenever `adb` restarts between commands — for untethered/reliable local phone testing, run `uvicorn` on `0.0.0.0:8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db` and build with `DIALNEST_API_BASE_URL=http://<PC_LAN_IP>:8001` (last built for `http://192.168.1.28:8001` at `apps/android/app/build/outputs/apk/debug/app-debug.apk`).
+    - Physical device `CPH2643` (`BE4DOBD6LBEEBMLJ`) verified signed in via USB (`adb reverse tcp:8001 tcp:8001`), and note that `adb reverse` drops whenever `adb` restarts between commands — for untethered/reliable local phone testing, run `uvicorn` on `0.0.0.0:8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db` and build with `DIALNEST_API_BASE_URL=http://<PC_LAN_IP>:8001` (last built for `http://10.82.84.95:8001` at `apps/android/app/build/outputs/apk/debug/app-debug.apk`).
+    - **2026-12-23 Session Additions:**
+      - Verified live `Pixel_6` (`emulator-5554`) E2E against `http://10.82.84.95:8001` (Work Email Sign-In `rasikakudale90@gmail.com` + all 5 tabs `Home`, `CRM`, `Calls`, `AI`, `More` with zero logcat crashes) and verified all 14 `DialNestApiService` GET endpoints (`200 OK`; `/api/v1/health/ready` returns `503` without Docker Redis).
+      - Added **Edit Lead** & **Delete Lead** (soft-archive via `PATCH /api/v1/crm/leads/{leadId}` with `is_archived = true` + confirmation dialog) in `apps/android` (`CrmAndAnalyticsModels.kt`, `CrmViewModel.kt`, `CrmScreen.kt`) with unit tests in `CrmViewModelTest.kt`; verified `:app:assembleDebug`, `:app:lintDebug`, and `testDebugUnitTest` across all 12 modules.
+      - Replaced default Android icon with **Concept A ("DN" Nested Arc)** adaptive vector icon (`ic_launcher`, `ic_launcher_round`, `ic_launcher_monochrome` in `apps/android/app/src/main/res/`, wired in `AndroidManifest.xml`) and added matching `apps/web/src/app/icon.svg`; verified Web `typecheck` + `lint` and Android `:app:assembleDebug` + `:app:lintDebug` (`BUILD SUCCESSFUL`).
+      - Note for physical phone install: if USB cable is charging-only (`Get-PnpDevice` shows no WPD/Android device), serve `app-debug.apk` over local HTTP (`python -m http.server 8080 --bind 0.0.0.0 --directory apps/android/app/build/outputs/apk/debug`) and download from `http://<PC_LAN_IP>:8080/app-debug.apk` on the phone.
     - On `apps/android`, **Plus Jakarta Sans** & **JetBrains Mono** `.ttf` fonts are bundled in `core/designsystem/src/main/res/font/` (`bceb52f`). Debug APK is ~23.76 MB (`20.89 MB` `classes*.dex` due to unminified `material-icons-extended` + Compose in debug; release uses `isMinifyEnabled = true`).
   - `pytest` and `uvicorn` asyncio loops hang inside the Windows standard sandbox (`_fallback_socketpair` restriction); run `pytest`, `scripts/run_postman_tests.py`, and user-facing local servers (`uvicorn`, `next dev`) outside sandbox (`BypassSandbox: true`).
   - Local dev without Docker Desktop: `services/api` runs cleanly on `127.0.0.1:8000` using `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db`, and `apps/web` runs on `localhost:3000` with `LOCAL_DEV_AUTH=true` + matching `AUTH_JWT_SECRET` in `apps/web/.env.local`. (Async Gemini AI worker requires Docker Redis + Celery.)

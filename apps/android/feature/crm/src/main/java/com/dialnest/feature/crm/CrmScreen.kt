@@ -79,7 +79,9 @@ fun CrmRoute(
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onRefresh = viewModel::refreshAll,
         onCreateLead = viewModel::createLead,
+        onUpdateLead = viewModel::updateLead,
         onUpdateLeadDisposition = viewModel::updateLeadDisposition,
+        onDeleteLead = viewModel::deleteLead,
         onConvertLead = viewModel::convertLead,
         onCreateContact = viewModel::createContact,
         onTransitionDealStage = viewModel::transitionDealStage,
@@ -100,7 +102,9 @@ fun CrmScreen(
     onSearchQueryChanged: (String) -> Unit,
     onRefresh: () -> Unit,
     onCreateLead: (String, String, String?, String?) -> Unit,
+    onUpdateLead: (LeadDto, String, String, String?, String?) -> Unit,
     onUpdateLeadDisposition: (LeadDto, String) -> Unit,
+    onDeleteLead: (LeadDto) -> Unit,
     onConvertLead: (LeadDto, Boolean) -> Unit,
     onCreateContact: (String, String?, String?) -> Unit,
     onTransitionDealStage: (OpportunityDto, String) -> Unit,
@@ -113,6 +117,8 @@ fun CrmScreen(
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var activeLeadAction by remember { mutableStateOf<LeadDto?>(null) }
+    var editingLead by remember { mutableStateOf<LeadDto?>(null) }
+    var deletingLead by remember { mutableStateOf<LeadDto?>(null) }
     var activeDealStagePicker by remember { mutableStateOf<OpportunityDto?>(null) }
 
     val stageNamesById = remember(uiState.pipelines) {
@@ -477,10 +483,69 @@ fun CrmScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DialNestDimens.Space2),
+                    ) {
+                        DialNestSecondaryButton(
+                            text = "Edit Lead",
+                            onClick = {
+                                editingLead = lead
+                                activeLeadAction = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = {
+                                deletingLead = lead
+                                activeLeadAction = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "Delete Lead",
+                                color = DialNestColors.DangerRed,
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { activeLeadAction = null }) { Text("Close") }
+            },
+        )
+    }
+
+    editingLead?.let { lead ->
+        EditLeadDialog(
+            lead = lead,
+            onDismiss = { editingLead = null },
+            onSave = { title, fullName, phone, email ->
+                onUpdateLead(lead, title, fullName, phone, email)
+                editingLead = null
+            },
+        )
+    }
+
+    deletingLead?.let { lead ->
+        AlertDialog(
+            onDismissRequest = { deletingLead = null },
+            title = { Text("Delete Lead?") },
+            text = {
+                Text("Remove ${lead.fullName} (${lead.title}) from active leads?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteLead(lead)
+                        deletingLead = null
+                    },
+                ) {
+                    Text("Delete", color = DialNestColors.DangerRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingLead = null }) { Text("Cancel") }
             },
         )
     }
@@ -706,6 +771,59 @@ private fun CreateCrmItemDialog(
                 },
             ) {
                 Text("Create")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun EditLeadDialog(
+    lead: LeadDto,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?, String?) -> Unit,
+) {
+    var fullName by remember(lead.id) { mutableStateOf(lead.fullName) }
+    var title by remember(lead.id) { mutableStateOf(lead.title) }
+    var phone by remember(lead.id) { mutableStateOf(lead.phone.orEmpty()) }
+    var email by remember(lead.id) { mutableStateOf(lead.email.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Lead") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(DialNestDimens.Space2)) {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text("Full name") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Lead title / company") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text("Phone (optional)") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email (optional)") },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title, fullName, phone, email) }) {
+                Text("Save")
             }
         },
         dismissButton = {

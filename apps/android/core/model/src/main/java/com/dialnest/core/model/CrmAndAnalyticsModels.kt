@@ -83,6 +83,7 @@ data class UpdateLeadRequest(
     val email: String? = null,
     val phone: String? = null,
     val disposition: String? = null,
+    @SerialName("is_archived") val isArchived: Boolean? = null,
 )
 
 @Serializable

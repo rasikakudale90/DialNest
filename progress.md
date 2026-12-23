@@ -1,6 +1,6 @@
 # DialNest Implementation Progress
 
-**Last Updated:** 2026-12-22  
+**Last Updated:** 2026-12-23  
 **Repository:** `https://github.com/rasikakudale90/DialNest.git` (`main`)  
 **Current Milestone:** Backend, Web Frontend (`apps/web` Phases A–G), and Android Employee App (`apps/android` Phases A–F) Complete & Verified!
 
@@ -32,6 +32,7 @@
 | **Live Web + Gemini Marathi Audio E2E** | `fbf087b` | Verified live `apps/web` + `services/api` + Celery worker + Docker Redis with `AI_PROVIDER=gemini` (`gemini-3.1-flash-lite`) on real Marathi+English `.mp4` audio (~20s completion, transcript, AI approvals -> CRM tasks). Fixed `.mp4` (`video/mp4`) upload in `calls/page.tsx`, `invitations` `{ items }` unwrapping in `settings/team/page.tsx`, `GeneratedSegment.confidence` default in `ai_provider.py`, and `_env_file=None` in `test_config.py`. | Verified live in browser |
 | **Android Fonts & Live Emulator QA** | `bceb52f` | Bundled **Plus Jakarta Sans** and **JetBrains Mono** `.ttf` fonts into `core/designsystem/res/font/` and wired into `DialNestTheme.kt` (`:app:assembleDebug` + `testDebugUnitTest` passing). Verified `Pixel_6` emulator live against SQLite `services/api`: Bearer JWT sign-in, all 5 tabs (`Home`, `CRM`, `Calls`, `AI`, `More`), `AI Intelligence` Marathi+English transcript/insights + `playback-url` `200 OK`, and 401 expiry session wipe. | Verified on `Pixel_6` emulator |
 | **Android Local-Dev Email Sign-In & USB Phone QA** | `6855d79` | Added `local`-only `POST /api/v1/auth/dev-token` (`404` outside `APP_ENV=local` + `AUTH_ALLOW_LOCAL_HS256=True`; `test_dev_token.py` passing) and **Work Email Sign-In** in Android debug builds (`SignInScreen.kt`, `AuthViewModel.kt`, `DialNestApiService.kt`, `ApiModels.kt`, `DialNestMainShell.kt`). Verified USB install & live sign-in on physical `CPH2643` (`BE4DOBD6LBEEBMLJ`), and built Wi-Fi LAN APK (`http://192.168.1.28:8001`). | Verified (`test_dev_token.py`, `:app:assembleDebug`, USB `CPH2643`) |
+| **Android Lead Edit/Delete, Brand Icon & Emulator E2E** | *(Current commit)* | Verified live `Pixel_6` emulator E2E against `http://10.82.84.95:8001` (all 5 tabs + 14 GET endpoints). Added **Edit Lead** & **Delete Lead** (`is_archived = true` via `PATCH /api/v1/crm/leads/{leadId}`) in `CrmAndAnalyticsModels.kt`, `CrmViewModel.kt`, `CrmScreen.kt`, and unit tests in `CrmViewModelTest.kt`. Wired **Concept A ("DN" Nested Arc)** adaptive launcher icon (`ic_launcher`, `ic_launcher_round`, `ic_launcher_monochrome` + `AndroidManifest.xml`) and `apps/web/src/app/icon.svg`, and rebuilt Wi-Fi LAN APK (`http://10.82.84.95:8001`). | Verified (`:feature:crm:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug`, `testDebugUnitTest`, Web `typecheck`/`lint`, `Pixel_6` E2E) |
 
 ---
 
@@ -48,7 +49,7 @@
 
 ## Next Session Starting Point
 
-1. **Install & Test Wi-Fi LAN APK on `CPH2643`:** Start local SQLite API (`uvicorn dialnest_api.main:app --host 0.0.0.0 --port 8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db`), plug in `CPH2643` (`BE4DOBD6LBEEBMLJ`), install `apps/android/app/build/outputs/apk/debug/app-debug.apk` (`http://192.168.1.28:8001`), and test **Work Email Sign-In** (`rasikakudale90@gmail.com`) + physical-device SAF audio import/upload + Media3 playback.
+1. **Install & Test Updated APK on `CPH2643` + Commit/Push:** Start local SQLite API (`uvicorn dialnest_api.main:app --host 0.0.0.0 --port 8001` with `DATABASE_URL=sqlite+pysqlite:///e:/DialNest/local_dialnest.db`), install `apps/android/app/build/outputs/apk/debug/app-debug.apk` (`http://10.82.84.95:8001` — or rebuild for current PC LAN IP if changed) via Wi-Fi HTTP or data USB cable, verify **Concept A ("DN")** app icon, **Edit/Delete Lead**, and physical-device SAF audio import/upload + Media3 playback, then commit & push the pending Android/Web changes.
 2. **Android Release Signing & APK Size Optimization:** Add `isShrinkResources = true` in `release`, optionally trim `material-icons-extended` if smaller debug APKs are desired, and configure release keystore/hosted URLs for `assembleRelease` (`technical-debth.md`).
 3. **Vercel Preview Deployment:** Import `rasikakudale90/DialNest` (`Root Directory: apps/web`) at `https://vercel.com/new` (or via `npx vercel login`) to get a live `*.vercel.app` preview URL (and point `NEXT_PUBLIC_API_BASE_URL` to a hosted `services/api` URL).
 4. **Remaining Staging Smoke Tests:** Supabase JWKS, S3/Supabase private storage, and Brevo transactional email (`technical-debth.md` §2).
