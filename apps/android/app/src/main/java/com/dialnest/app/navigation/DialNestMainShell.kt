@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +38,8 @@ import com.dialnest.core.designsystem.theme.DialNestColors
 import com.dialnest.core.designsystem.theme.DialNestDimens
 import com.dialnest.feature.ai.AiRoute
 import com.dialnest.feature.auth.AuthViewModel
+import com.dialnest.feature.auth.OnboardingPreferences
+import com.dialnest.feature.auth.PermissionOnboardingScreen
 import com.dialnest.feature.auth.SignInScreen
 import com.dialnest.feature.auth.WorkspaceSwitcherScreen
 import com.dialnest.feature.calls.CallsRoute
@@ -123,6 +126,13 @@ fun DialNestRoot(
         }
 
         is SessionState.Authenticated -> {
+            val context = LocalContext.current
+            var showPermissionOnboarding by rememberSaveable(state.user.id) {
+                mutableStateOf(
+                    !OnboardingPreferences.isCompleted(context) &&
+                        !OnboardingPreferences.hasAllRecommendedPermissions(context),
+                )
+            }
             if (showWorkspaceSwitcher) {
                 WorkspaceSwitcherScreen(
                     user = state.user,
@@ -135,6 +145,10 @@ fun DialNestRoot(
                         showWorkspaceSwitcher = false
                     },
                     onSignOut = viewModel::signOut,
+                )
+            } else if (showPermissionOnboarding) {
+                PermissionOnboardingScreen(
+                    onFinished = { showPermissionOnboarding = false },
                 )
             } else {
                 DialNestMainShell(
